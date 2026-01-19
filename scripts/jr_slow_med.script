@@ -1,0 +1,192 @@
+function attach(sm)
+	sm:subscribe({ signal = "on_first_update", fun = this.on_first_update })
+	sm:subscribe({ signal = "on_use", fun = this.on_item_use })
+    sm:subscribe({ signal = "on_save", fun = this.on_save })
+end
+
+local our_hits = {
+--  [ hit.explosion     ] = "",
+--  [ hit.fire_wound    ] = "",
+--  [ hit.strike        ] = "",
+--  [ hit.wound         ] = "",
+--  [ hit.burn          ] = "",
+--  [ hit.chemical_burn ] = "",
+--  [ hit.shock         ] = "",
+  [ hit.radiation     ] = "boost_radiation_protection",
+  [ hit.telepatic     ] = "boost_telepat_protection",
+}
+
+-- commot actor value to get idea about booster realistic values
+-- health_restore_v		= 0.0001
+-- power_v              = 0
+-- radiation_v			= 0.0001
+-- wound_incarnation_v	= 0.0008
+-- psy_health_v			= 0.003
+
+-- { ttl = 0, value = 0 }
+local boosters =
+{
+	[ "boost_health_restore" ] 			= false,
+	[ "boost_power_restore" ] 			= false,
+	[ "boost_radiation_restore" ] 		= false,
+	[ "boost_bleeding_restore" ] 		= false,
+    [ "boost_psy_health_restore" ] 		= false,
+
+--    [ "boost_satiety_restore" ]       = false,
+--    [ "boost_thirst_restore" ]        = false,
+
+    -- increase set_max_weight
+	-- + set_max_walk_weight
+	[ "boost_max_weight" ] 				= false,
+
+    -- reduce hit_power
+	-- by value of protection
+	[ "boost_radiation_protection" ]	= false,
+	[ "boost_telepat_protection" ] 		= false,
+}
+
+function on_first_update()
+	-- load active boosters
+    for k, v in pairs( boosters ) do
+        local tname = "jr_slow_med." .. k
+        local ttl   = jr_xvars.get_value_safe( tname .. ".ttl" ) or 0
+        local value = jr_xvars.get_value_safe( tname ) or 0
+
+        if ttl > 0 then
+            local boost = { }
+            boost.ttl = ttl
+            boost.value = value
+            boosters[ k ] = boost
+            --log1("load k=" .. k .. " for ttl=" .. ttl .. " with value=" .. value)
+            set_boost(k, value, true)
+        end
+    end
+
+    local sm = ogse_signals.get_mgr()
+    sm:subscribe({
+        signal = "update_artefacts_on_belt", fun = this.process_boost,
+        [ "script_name" ] = "jr_slow_med.process_boost"
+    })
+    sm:subscribe({
+        signal = "on_actor_before_hit", fun = this.on_before_hit,
+        [ "script_name" ] = "jr_slow_med.on_before_hit"
+    })
+
+end
+
+function on_save()
+    for k, v in pairs( boosters ) do
+        if v and v.ttl > 0 then
+            jr_xvars.set_value( "jr_slow_med." .. k .. ".ttl", v.ttl   )
+            jr_xvars.set_value( "jr_slow_med." .. k,           v.value )
+        else
+            jr_xvars.remove_value( "jr_slow_med." .. k )
+            jr_xvars.remove_value( "jr_slow_med." .. k .. ".ttl" )
+        end
+    end
+end
+
+function on_item_use( obj )
+    local section = obj:section()
+    local boost_time = get_float(section, "boost_time", 0 )
+    if boost_time == 0 then -- not a booster
+        return
+    end
+
+    for k, v in pairs( boosters ) do
+        local boostValue = get_float(section, k, 0 )
+        if boostValue ~= 0 then
+            local boost
+            if v then
+                boost = v
+                --log1("disable k=" .. k .. " by override")
+                set_boost(k, -v.value, false) -- disable prev boost affect
+            else
+                boost = { }
+                boosters[k] = boost
+            end
+            boost.ttl = boost_time
+            boost.value = boostValue
+            --log1("apply k=" .. k .. " for ttl=" .. boost_time .. " with value=" .. boostValue)
+            set_boost(k, boostValue, true)
+        end
+    end
+end
+
+function on_before_hit( hit_data )
+    local amount     = hit_data.power
+    local hit_type   = hit_data.hit_type
+
+    if not (amount > 0 and db.actor:alive()) then
+        return
+    end
+
+    local protection_type = our_hits[hit_type]
+    if not protection_type then
+        return
+    end
+    local protection = boosters[protection_type]
+    if not protection then
+        return
+    end
+
+    --log1("decrease hit with " .. protection_type .. " by value=" .. protection.value)
+    hit_data.power = amount - protection.value
+end
+
+function process_boost(dt)
+    for k, v in pairs( boosters ) do
+        if v then
+            v.ttl = v.ttl - dt
+            if v.ttl <= 0 then
+                --log1("disable k=" .. k .. " by ttl")
+                set_boost(k, -v.value, false) -- disable prev boost affect
+                boosters[ k ] = false
+            end
+        end
+    end
+end
+
+local booster_hud =
+{
+	[ "boost_health_restore" ] 			= "indicator_booster_health",
+	[ "boost_power_restore" ] 			= "indicator_booster_power",
+	[ "boost_radiation_restore" ] 		= "indicator_booster_rad_cleanup",
+    [ "boost_psy_health_restore" ] 		= "indicator_booster_psy_cleanup",
+	[ "boost_bleeding_restore" ] 		= "indicator_booster_wound",
+	[ "boost_max_weight" ] 				= "indicator_booster_weight",
+	[ "boost_radiation_protection" ]	= "indicator_booster_rad",
+	[ "boost_telepat_protection" ] 		= "indicator_booster_psy",
+}
+
+function set_boost(type, value, state)
+    if type == "boost_health_restore" then
+        get_actor_obj().condition.health_restore_v = get_actor_obj().condition.health_restore_v + value
+    elseif type == "boost_power_restore" then
+        get_actor_obj().condition.power_v = get_actor_obj().condition.power_v + value
+    elseif type == "boost_radiation_restore" then
+        get_actor_obj().condition.radiation_v = get_actor_obj().condition.radiation_v + value
+    elseif type == "boost_bleeding_restore" then
+        get_actor_obj().condition.wound_incarnation_v = get_actor_obj().condition.wound_incarnation_v + value
+    elseif type == "boost_psy_health_restore" then
+        get_actor_obj().condition.psy_health_v = get_actor_obj().condition.psy_health_v + value
+    elseif type == "boost_max_weight" then
+        local curr_max = db.actor:get_actor_max_weight()
+        db.actor:set_actor_max_weight(curr_max + value)
+        local cur_max_walk = db.actor:get_actor_max_walk_weight()
+        db.actor:set_actor_max_walk_weight(cur_max_walk + value)
+    end
+
+    update_inventory_window()
+
+    local hud = get_hud()
+    if state then
+        hud:AddCustomStatic(booster_hud[type], true)
+    else
+        hud:RemoveCustomStatic(booster_hud[type])
+    end
+end
+
+function boosting( k )
+  return boosters[ k ] and boosters[ k ].ttl > 0
+end

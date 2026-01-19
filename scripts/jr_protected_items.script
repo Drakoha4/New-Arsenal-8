@@ -1,0 +1,17 @@
+function load_always_keep_item()
+    local always_keep_item = {}
+
+	local death_ini = ini_file("misc\\keep_items.ltx")
+	local n = death_ini:line_count("keep_items")
+
+	for i=0, n-1 do
+		result, id, value = death_ini:r_line("keep_items",i,"","")
+		if value == "true" then
+		    always_keep_item[id] = true
+		end
+	end
+
+    return always_keep_item
+end
+
+quest_section = load_always_keep_item()

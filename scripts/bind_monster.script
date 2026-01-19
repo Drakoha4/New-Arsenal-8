@@ -1,0 +1,556 @@
+-----------------------------------------------------------------------------------
+-- Monster binding
+-----------------------------------------------------------------------------------
+
+function bind(obj)
+	printf("_bp: monster.bind: name='%s', id='%d'", obj:name(), obj:id())
+
+	local new_binder = generic_object_binder(obj)
+	obj:bind_object(new_binder)
+end
+
+
+farcry = true
+primal = true
+
+local panic_device_charge = 200
+local panic_device_message = true
+local panic_device_start_message = false
+
+local controller_attack_timer = 0
+
+------------------------------------------------------------------------------------
+class "generic_object_binder" (object_binder)
+function generic_object_binder:__init(obj) super(obj)
+	self.fool = true
+	self.loaded = false
+    self.first_update = false
+	self.item = get_string(self.object:section(),"Spawn_Inventory_Item_Section","default_monster_item")
+
+	farcry = jr_na_config.get().gameplay.farcry
+
+    self.am = ogse_signals.get_mgr()
+    self.am:call( "on_monster_init", obj, self )
+end
+
+function generic_object_binder:reload(section)
+	object_binder.reload(self, section)
+end
+
+function generic_object_binder:reinit()
+	object_binder.reinit(self)
+
+	-- У торговца нет поддержки перемещения
+	if self.object:clsid() ~= clsid.script_trader then
+		self.object:set_patrol_extrapolate_callback(generic_object_binder.extrapolate_callback, self)
+	end
+
+	db.storage[self.object:id()] = { }
+
+	self.st = db.storage[self.object:id()]
+end
+
+function generic_object_binder:update(delta)
+	object_binder.update(self, delta)
+
+--	printf("_bp: generic_object_binder: UPDATE [name='%s' time=%d]",
+--	self.object:name(), time_global())
+
+	if db.actor and (self.object:section() == "cat_guard" and self.object:alive()) then
+		if self.object:position():distance_to(db.actor:position()) > 30 and self.object:best_enemy() == nil then
+			alife():teleport_object(self.object:id(), db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id())
+		end
+	end
+
+	if self.object:alive() then
+		if self.object:section() == "cat_guard" then
+			self.object:set_tip_text("cat_guard_use")
+		elseif self.object:is_talk_enabled() then
+			self.object:set_tip_text("character_use")
+		else
+			self.object:set_tip_text("")
+		end
+	else
+		if self.object:object(self.item) == nil then
+			self.object:set_tip_text("dead_monster_used")
+		else
+			self.object:set_tip_text("dead_monster_use")
+		end
+	end
+
+	if self.object:clsid() == clsid.controller_s and self.object:alive() and time_global() > controller_attack_timer then
+		local target = self.object:get_enemy()
+		controller_attack_timer = time_global() + 1500
+		if target and target:is_actor() then
+			local dist = self.object:position():distance_to(db.actor:position())
+			if dist < 50 and self.object:see(db.actor) then
+				if math.random() < (dist*0.1) then
+					if phantom_manager.phantom_count() < 5 then
+						local yaw = math.pi*2.0*math.random()
+						local radius = 30*(math.random()/2.0+0.5)
+						local height = 2.5*math.random()
+						local a_pos = db.actor:position()
+						local pos = vector():set(math.sin(yaw)*radius+a_pos.x,a_pos.y+height,math.cos(yaw)*radius+a_pos.z)
+						phantom_manager.spawn_phantom(pos)
+					end
+				end
+			end
+		end
+	end
+
+	if db.actor and panic_device_charge > 0 and not panic_device_start_message then
+		local freeplay = has_alife_info("freeplay")
+		local panic_device = (db.actor:item_in_slot(12) ~= nil and db.actor:item_in_slot(12):section() == "bar_lucky_pda")
+
+		panic_device_start_message = true
+
+		if panic_device and not freeplay then
+			news_manager.send_tip(db.actor, "panic_device_recharged", nil, nil, 3000)
+		end
+	end
+
+	if self.st.active_section ~= nil then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "update", delta)
+	end
+
+    if not self.first_update then
+        self.first_update = true
+        -- что бы схлопнуть растянутые трупики
+        if not self.object:alive() then
+            local ps = self.object:get_physics_shell()
+            if ps then
+                ps:apply_force( 0, self.object:mass(), 0 )
+            end
+         end
+        self.am:call( "on_monster_first_update", self.object, delta )
+    end
+
+    self.am:call( "on_monster_update", self.object, delta )
+    self.am:call( "on_monster_update." .. self.object:id(), self.object, delta )
+
+end
+
+function generic_object_binder:extrapolate_callback()
+    if not self.object then return false end
+	if not self.object:get_script() then return false end
+
+	local cur_pt = self.object:get_current_point_index()
+
+	local patr = self.object:patrol()
+	if patr == "" then
+		--Такая ситуация - это норма, просто ванильный движок не вылетал при вызове patrol(""), а новый вылетает, проверено.
+		log3("!![%s] Invalid patrol path name [%s] for object [%s]", script_name(), patr, self.object:name())
+	elseif patrol(patr):flags(cur_pt):get() == 0 then
+		return true
+	end
+	return false
+end
+
+function generic_object_binder:waypoint_callback(obj, action_type, index)
+	if self.st.active_section ~= nil then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "waypoint_callback", obj, action_type, index)
+	end
+end
+
+function generic_object_binder:clear_callbacks()
+  self.object:set_callback(callback.patrol_path_in_point, nil)
+  self.object:set_callback(callback.hit, nil)
+  self.object:set_callback(callback.death, nil)
+  self.object:set_callback(callback.entity_alive_before_hit, nil)
+  self.object:set_enemy_callback()
+end
+
+function generic_object_binder:death_callback(victim, who)
+    self:clear_callbacks()
+
+	if who:id() == db.actor:id() then
+		xr_statistic.addKillCount(self.object)
+	end
+
+	if self.st.mob_death then
+		xr_logic.issue_event(self.object, self.st.mob_death, "death_callback", victim, who)
+	end
+
+	if self.st.active_section then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "death_callback", victim, who)
+	end
+
+	se_smart_terrain.on_death( self.object:id() )
+
+	--' Наносим небольшой импульс вперед.
+	local h = hit()
+	h.draftsman = self.object
+	h.type = hit.fire_wound
+	h.direction = db.actor:position():sub(self.object:position())
+	h:bone("pelvis")
+	h.power = 1
+	h.impulse = 10
+	self.object:hit(h)
+
+	if self.object:section() == "cat_guard" then
+		news_manager.send_tip(db.actor, "cat_in_bag_dead", nil, "catbag", 5000)
+
+		if level.map_has_object_spot(self.object:id(), "monster_part_location") then
+			level.map_remove_object_spot(self.object:id(), "monster_part_location")
+		end
+	end
+
+	if rx_ai then rx_ai.monster_death(victim, who) end
+
+    self.am:call( "on_monster_death", self.object, who )
+end
+
+function generic_object_binder:before_hit_callback( hit_data )
+--  if not self.last_hit_data then
+--    self.last_hit_data = {}
+--  end
+--  dsh.copy_hit_data( hit_data, self.last_hit_data )
+    self.am:call( "on_monster_before_hit", self.object, hit_data )
+end
+
+function generic_object_binder:hit_callback(obj, amount, local_direction, who, bone_index)
+--	printf("HIT_CALLBACK: [%s] amount[%s]", obj:name(), amount)
+	if self.st.hit then
+		xr_logic.issue_event(self.object, self.st.hit, "hit_callback", obj, amount, local_direction, who, bone_index)
+	end
+
+	if (who ~= nil and who:is_actor()) and self.fool then
+		self.fool = false
+	end
+
+    self.am:call( "on_monster_hit", obj, amount, local_direction, who, bone_index )
+end
+
+function generic_object_binder:net_spawn(sobject)
+	if not object_binder.net_spawn(self, sobject) then
+		return false
+	end
+
+	db.add_obj(self.object)
+
+	if self.object:alive() then
+    	self.object:set_callback(callback.patrol_path_in_point, self.waypoint_callback, self)
+    	self.object:set_callback(callback.hit, self.hit_callback, self)
+    	self.object:set_callback(callback.death, self.death_callback, self)
+    	self.object:set_callback(callback.entity_alive_before_hit, self.before_hit_callback, self)
+
+    	self.object:set_enemy_callback( self.enemy_callback, self )
+    end
+
+   	self.object:set_callback(callback.use_object, self.use_callback, self)
+
+	if self.object:section() == "cat_guard" and self.object:alive() then
+		level.map_add_object_spot_ser(self.object:id(), "monster_part_location", "st_cat_bag")
+	end
+
+	xr_gulag.setup_gulag_and_logic_on_spawn( self.object, self.st, sobject, modules.stype_mobile, self.loaded )
+
+	ph_car.build_btrs_table(self.object)
+
+    self.am:call( "on_monster_spawn", self.object, self )
+
+	return true
+end
+
+function generic_object_binder:net_destroy()
+    self:clear_callbacks()
+	self.object:set_callback(callback.use_object, nil)
+
+	local st = db.storage[self.object:id()]
+	if st and st.active_scheme then
+		xr_logic.issue_event(self.object, st[st.active_scheme], "net_destroy")
+	end
+
+	db.del_obj(self.object)
+	db.storage[self.object:id()] = nil
+
+    self.am:call( "on_monster_net_destroy", self.object, self )
+    self.am:cleanup_signal_subs( "on_monster_update." .. self.object:id() )
+
+	object_binder.net_destroy(self)
+end
+
+function generic_object_binder:reload(section)
+	object_binder.reload(self, section)
+	--printf("generic_object_binder:reload(): self.object:name()='%s'", self.object:name())
+end
+
+function generic_object_binder:net_save_relevant()
+	--printf("generic_object_binder:net_save_relevant(): self.object:name()='%s'", self.object:name())
+	return true
+end
+
+function generic_object_binder:save(packet)
+	printf("generic_object_binder:save(): self.object:name()='%s'", self.object:name())
+	object_binder.save(self, packet)
+
+	xr_logic.save_obj(self.object, packet)
+
+	if self.object:clsid() == clsid.script_trader then
+		trade_manager.save(self.object, packet)
+	end
+end
+
+function generic_object_binder:load(reader)
+	self.loaded = true
+
+	printf("generic_object_binder:load(): self.object:name()='%s'", self.object:name())
+	object_binder.load(self, reader)
+
+	if reader:r_eof() then
+		abort("SAVE FILE IS CORRUPT")
+	end
+
+	xr_logic.load_obj(self.object, reader)
+
+	if self.object:clsid() == clsid.script_trader then
+		trade_manager.load(self.object, reader)
+	end
+end
+
+function generic_object_binder:use_callback(obj, who)
+	if self.object:section() == "m_trader" or self.object:section() == "m_junior" then
+		return
+	end
+
+	if self.object:section() == "cat_guard" and self.object:alive() then
+		if level.map_has_object_spot(self.object:id(), "monster_part_location") then
+			level.map_remove_object_spot(self.object:id(), "monster_part_location")
+		end
+
+        local id = self.object:id()
+        local sobj = alife():object(id)
+		alife():release(sobj)
+		alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+		news_manager.send_tip(db.actor, "cat_in_bag", nil, "catbag", 2000)
+		return
+	end
+
+	if not farcry then
+		return
+	end
+
+	local mobj = self.object
+
+	if not mobj or mobj:alive() then
+		return
+	end
+
+--	if self.use_flag == nil then
+--		mobj:set_nonscript_usable(false)
+--		self.use_flag = true
+--	end
+
+    if GetShift() then
+        mobj:set_nonscript_usable(true)
+        return
+    else
+        mobj:set_nonscript_usable(false)
+    end
+
+	if mobj:object(self.item) == nil then
+		return
+	end
+
+	local active_knife = who:active_item()
+	if active_knife and active_knife:is_knife() then
+		if who:is_actor() then
+			active_knife:play_hud_animation(sys_ini:r_string(active_knife:section().."_hud", "anim_farcry_start"), true)
+			active_knife:play_hud_animation(sys_ini:r_string(active_knife:section().."_hud", "anim_farcry_end"), true)
+			local sound_farcry = sound_object("weapons\\knife_1")
+			sound_farcry:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+		end
+
+	else
+		if who:is_actor() then
+			news_manager.send_tip(db.actor, "farcry_knife_needed", nil, nil, 1000)
+		end
+		return
+	end
+
+	if who:is_actor() then
+		local i = mobj:object(self.item)
+		local msg = "Срезал: " .. game.translate_string(sys_ini:r_string(i:section(), "inv_name"))
+		news_manager.send_tip(db.actor, msg, nil, nil, 1000)
+		mobj:transfer_item(i, who)
+	end
+
+	local h = hit()
+	h.draftsman = mobj
+	h.type = hit.fire_wound
+	h.direction = vector():set(0,1,0)
+	h:bone(get_string(mobj:section(),"bone_torso","bip01_spine1"))
+	h.power = 1
+	h.impulse = 150
+	mobj:hit(h)
+
+	local sound_use = sound_object("material\\dead-body\\collide\\hithard0"..tostring(math.random(1, 6)).."hl")
+	sound_use:play_at_pos(mobj, mobj:position(), sound_object.s3d)
+
+    self.am:call( "npc_use", self.object, who )
+end
+
+function generic_object_binder:enemy_callback(obj, enemy_st)
+	if not obj:alive() then
+		return false
+	end
+
+	local valid, enemy = validate_enemy_object(enemy_st)
+
+	if valid then
+		local result = {}
+		if enemy:alive() then
+            self.am:call( "on_monster_enemy_callback", obj, enemy, result )
+
+			if enemy:is_actor() then
+				local item_found = false
+				local function item_on_belt(q, item)
+					if item:section() == self.item and db.actor:is_on_belt(item) and not invalid_items(item:section()) then
+						item_found = true
+					end
+				end
+				db.actor:iterate_inventory(item_on_belt, db.actor)
+				if developer_mode() then
+					return false
+				elseif item_found and self.fool then
+					return false
+				elseif sztalker_car and sztalker_car.in_car then
+					self.object:set_custom_panic_threshold(1)
+					return true
+				else
+					local panic_dist = 10
+					local freeplay = has_alife_info("freeplay")
+  					local dist = self.object:position():distance_to(enemy:position())
+					local panic_device = (db.actor:item_in_slot(12) ~= nil and db.actor:item_in_slot(12):section() == "bar_lucky_pda")
+
+  					if dist < panic_dist and panic_device and enemy:see(self.object) and panic_device_charge > 0 and is_valid_paniker(self.object:clsid()) and not freeplay then
+						panic_device_charge = panic_device_charge - 1
+						if self.object:section() ~= "wolf_black" then
+						    self.object:set_custom_panic_threshold(1)
+						end
+  					else
+						if panic_device and (panic_device_charge <= 0 or freeplay) and panic_device_message then
+							panic_device_message = false
+
+							if freeplay then
+								news_manager.send_tip(db.actor, "panic_device_disabled", nil, nil, 2000)
+							else
+								news_manager.send_tip(db.actor, "panic_device_discharged", nil, nil, 2000)
+							end
+						end
+
+					  	self.object:set_custom_panic_threshold(0)
+  					end
+
+					return true
+				end
+			end
+		else
+ 			table.insert(result, false)
+		end
+
+		for _, v in ipairs(result) do
+			if not v then
+				obj:enable_memory_object(enemy, false)
+				return false
+			end
+		end
+	end
+	return true
+end
+
+function invalid_items(section)
+	if not primal then
+		return true
+	elseif section == "mutant_krovosos_jaw" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_burer_hand" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_zombie_hand" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_snork_leg" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_hand_kontroler" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_poltergeist_glas" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_fracture_hand" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_digitis_biblio" and not has_alife_info("marsh_monster_part_secret_humanoid") then
+		return true
+	elseif section == "mutant_flesh_eye" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_boar_leg" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_chimera_kogot" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_psevdogigant_hand" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_zanoza_leg" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_dog_tail" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_psevdodog_tail" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_wolf_tail" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_face_tushkano" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_part_tarakan" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_hand_tushkano" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	elseif section == "mutant_ratlike_tail" and not has_alife_info("marsh_monster_part_secret_animal") then
+		return true
+	else
+		return false
+	end
+end
+
+function developer_mode()
+	if has_alife_info("under_construction_info_monster_cheat") then
+		return true
+	else
+		return false
+	end
+end
+
+function is_valid_paniker(id)
+	if id == clsid.boar_s then
+		return true
+	elseif id == clsid.bloodsucker_s then
+		return true
+	elseif id == clsid.dog_s then
+		return true
+	elseif id == clsid.flesh_s then
+		return true
+	elseif id == clsid.pseudodog_s then
+		return true
+	elseif id == clsid.psy_dog_s then
+		return true
+	elseif id == clsid.chimera_s then
+		return true
+	elseif id == clsid.gigant_s then
+		return true
+	elseif id == clsid.tushkano_s then
+		return true
+	elseif id == clsid.snork_s then
+		return true
+	elseif id == clsid.burer_s then
+		return true
+	elseif id == clsid.controller_s then
+		return true
+	elseif id == clsid.zombie_s then
+		return true
+	elseif id == clsid.fracture_s then
+		return true
+	elseif id == clsid.poltergeist_s then
+		return true
+	else
+		return false
+	end
+end
+
+-----------------------------------------------------------------------------------
+-- Monster binding
+-----------------------------------------------------------------------------------

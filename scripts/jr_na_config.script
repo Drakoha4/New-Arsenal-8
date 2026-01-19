@@ -1,0 +1,129 @@
+--- Returns a table containing all the data from the INI file.
+local function load(file)
+	local data = {};
+	local section;
+	for line in file:lines() do
+		local tempSection = line:match('^%[([^%[%]]+)%]$');
+		if (tempSection) then
+			section = tonumber(tempSection) and tonumber(tempSection) or tempSection;
+			data[section] = data[section] or {};
+		end
+		local param, value = line:match('^([%w|_]+)%s*=%s*(.+)$');
+		if (param and value ~= nil) then
+			if (tonumber(value)) then
+				value = tonumber(value);
+			elseif (value == 'true' or value == '1') then
+				value = true;
+			elseif (value == 'false' or value == '0') then
+				value = false;
+			end
+			if (tonumber(param)) then
+				param = tonumber(param);
+			end
+			data[section][param] = value;
+		end
+	end
+	file:close();
+	return data;
+end
+
+--- Saves all the data from a table to an INI file.
+local function save(file, data)
+	local contents = '';
+	for section, param in pairs(data) do
+		contents = contents .. ('[%s]\n'):format(section);
+		for key, value in pairs(param) do
+			contents = contents .. ('%s=%s\n'):format(key, tostring(value));
+		end
+		contents = contents .. '\n';
+	end
+	file:write(contents);
+	file:close();
+end
+
+local config_file_name = "new_arsenal.ltx"
+local def_config =
+{
+    player =
+    {
+        jump_sounds = true,
+        take_sounds = false,
+        duplet_default = false,
+        enable_dinamic_hud = true,
+        auto_unload_magazines = false,
+        auto_unload_magazines_c = false,
+        auto_unload_magazines_t = false,
+    },
+
+    gameplay =
+    {
+        enable_aem = true,
+        delayed_travel = true,
+        treasures_get_details = true,
+        pause_on_load = false,
+        sprint_effects = true,
+        treasures_hard_spots = false,
+        fov_volume = 67.5,
+        allow_xrs_battle_ai = false,
+    }
+}
+
+function merge(file_config)
+    local was_changed = false
+
+	for section, param in pairs(def_config) do
+		for key, value in pairs(param) do
+			if not file_config[section] then
+			    file_config[section] = {}
+            end
+            if file_config[section][key] == nil then
+                file_config[section][key] = value
+                was_changed = true
+            end
+		end
+	end
+
+    if was_changed then
+        update(file_config) -- to force save new setting object
+    end
+    return file_config
+end
+
+local cur_config = nil
+
+-- read and return na configuration object
+-- generate default file if it not present
+function get()
+    if cur_config then
+        return cur_config
+    end
+
+    local cfg_path = getFS():update_path( "$app_data_root$", config_file_name )
+
+    local f = io.open( cfg_path, "r" )
+    if f then
+        cur_config = merge(load(f))
+    else
+        cur_config = update(def_config)
+    end
+
+    log1("NA config loaded from file " .. cfg_path)
+
+    return cur_config
+end
+
+-- update configuration file with settings
+-- used only by setting dialog
+function update(na_settings)
+    local cfg_path = getFS():update_path( "$app_data_root$", config_file_name )
+
+    local f, err = io.open( cfg_path, "w+b" )
+    if f then
+        save(f, na_settings)
+
+        log1("NA config updated to file " .. cfg_path)
+    else
+        log2( "[%s]: can't save %s: %s", script_name(), cfg_fname, err )
+    end
+    return na_settings
+end

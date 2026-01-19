@@ -1,0 +1,211 @@
+local def_sprint_factor = get_float("actor", "sprint_koef")
+local def_jump_factor = get_float("actor", "jump_speed")
+local def_run_factor = get_float("actor", "run_coef")
+local def_run_back_factor = get_float("actor", "run_back_coef")
+
+local inventory_item_xml = CScriptXmlInit()
+inventory_item_xml:ParseFile("inventory_item.xml")
+
+local eatable_item_params = inventory_item_xml:InitStatic("eatable_item_params", nil)
+eatable_item_params:SetAutoDelete(false)
+
+local function create_eatable_item_static(name)
+    local s = inventory_item_xml:InitStatic("eatable_item_params:static_" .. name, nil)
+    s:SetAutoDelete(false)
+    return s
+end
+
+local eatable_ui = {
+  [ "eat_satiety"      ] = { lang = "ui_inv_satiety",    static = create_eatable_item_static("eat_satiety") },
+  [ "eat_thirst"       ] = { lang = "ui_inv_thirst",     static = create_eatable_item_static("eat_thirst") },
+  [ "eat_power"        ] = { lang = "ui_inv_power",      static = create_eatable_item_static("eat_power") },
+  [ "eat_health"       ] = { lang = "ui_inv_health",     static = create_eatable_item_static("eat_health") },
+  [ "eat_radiation"    ] = { lang = "ui_inv_radiation",  static = create_eatable_item_static("eat_radiation") },
+  [ "eat_psy_health"   ] = { lang = "ui_inv_psy_health", static = create_eatable_item_static("eat_psy_health") },
+  [ "wounds_heal_perc" ] = { lang = "ui_inv_bleeding",   static = create_eatable_item_static("wounds_heal_perc") },
+}
+
+local function format_eatable_value(eatable_val, k)
+    eatable_val = eatable_val * 100
+    local sn = "%"
+    if k == "eat_radiation" or k == "eat_power" then
+      eatable_val = eatable_val * 10
+      sn     = ""
+    end
+    local color
+    if eatable_val > 0 then
+      color = "%c[green]"
+    else
+      color = "%c[red]"
+    end
+    if k == "wounds_heal_perc" then
+      eatable_val = eatable_val * -1
+    end
+    if k == "wounds_heal_perc" or k == "eat_radiation" then
+      if eatable_val > 0 then
+        color = "%c[red]"
+      else
+        color = "%c[green]"
+      end
+    end
+    local str_value = string.format(
+        "%s %s%+.0f %s",
+        game.translate_string( eatable_ui[ k ].lang ), color, eatable_val, sn
+    )
+    return str_value
+end
+
+local af_params = inventory_item_xml:InitStatic("af_params", nil)
+af_params:SetAutoDelete(false)
+
+local function create_af_params_static(name)
+    local s = inventory_item_xml:InitStatic("af_params:static_" .. name, nil)
+    s:SetAutoDelete(false)
+    return s
+end
+
+local af_ui = {
+  [ "additional_speed" ] = { lang = "ui_inv_additional_speed",    static = create_af_params_static("additional_speed"), def = def_sprint_factor },
+  [ "additional_jump"  ] = { lang = "ui_inv_additional_jump",     static = create_af_params_static("additional_jump"),  def = def_jump_factor },
+}
+
+local function format_af_value(af_val, k)
+    af_val = af_val * 100 / af_ui[ k ].def
+    local sn = "%"
+    local color
+    if af_val > 0 then
+      color = "%c[green]"
+    else
+      color = "%c[red]"
+    end
+    local str_value = string.format(
+        "%s %s%+.0f %s",
+        game.translate_string( af_ui[ k ].lang ), color, af_val, sn
+    )
+    return str_value
+end
+
+function try_add_item_custom(list, obj)
+    --log1("try_add_item_custom")
+    if obj and obj:is_eatable_item() then
+        local eatable_item = obj:get_eatable_item()
+
+        eatable_item_params:DetachAll()
+        eatable_item_params:DetachFromParent()
+
+        local _h = 0
+        for k, v in pairs( eatable_ui ) do
+            local eatable_val = eatable_item[k]
+            if eatable_val ~= 0 then
+                -- format value string
+                local str_value = format_eatable_value(eatable_val, k)
+                -- append static
+                local s = v.static
+                s:SetText(str_value)
+                s:SetWndPos(s:GetPosLeft(), _h)
+                _h = _h + s:GetHeight()
+                eatable_item_params:AttachChild(s)
+            end
+        end
+
+        eatable_item_params:SetHeight(_h)
+
+        list:AddWindow(eatable_item_params, false)
+    end
+
+    if obj and obj:is_artefact() then
+        local af_item_section = obj:section()
+
+        af_params:DetachAll()
+        af_params:DetachFromParent()
+
+        local _h = 0
+        for k, v in pairs( af_ui ) do
+            local af_val = get_float( af_item_section, k, 0 )
+            if af_val ~= 0 then
+                -- format value string
+                local str_value = format_af_value(af_val, k)
+                -- append static
+                local s = v.static
+                s:SetText(str_value)
+                s:SetWndPos(s:GetPosLeft(), _h)
+                _h = _h + s:GetHeight()
+                af_params:AttachChild(s)
+            end
+        end
+
+        af_params:SetHeight(_h)
+
+        list:AddWindow(af_params, false)
+    end
+end
+
+local inventory_new_xml = CScriptXmlInit()
+inventory_new_xml:ParseFile("inventory_new.xml")
+
+local function create_outfit_params_static(name)
+    local s = inventory_new_xml:InitStatic("outfit_info:static_" .. name, nil)
+    s:SetAutoDelete(false)
+    return s
+end
+
+local outfit_ui = {
+  [ "additional_speed"     ] =
+  {
+    lang = "ui_inv_additional_speed",
+    static = create_outfit_params_static("additional_speed"),
+    val = get_sprint_factor,
+    def = def_sprint_factor
+  },
+  [ "additional_jump"      ] =
+  {
+    lang = "ui_inv_additional_jump",
+    static = create_outfit_params_static("additional_jump"),
+    val = get_jump_speed,
+    def = def_jump_factor
+  },
+  [ "additional_run"       ] =
+  {
+    lang = "ui_inv_additional_run",
+    static = create_outfit_params_static("additional_run"),
+    val = get_run_factor,
+    def = def_run_factor
+  },
+--  [ "additional_run_back"  ] =
+--  {
+--    lang = "ui_inv_additional_run_back",
+--    static = create_outfit_params_static("additional_run_back"),
+--    val = get_run_back_factor,
+--    def = def_run_back_factor
+--  },
+}
+
+local function format_outfit_value(outfit_p, outfit_val)
+    outfit_val = outfit_val * 100 / outfit_p.def
+    local sn = "%"
+    local color
+    if outfit_val > 0 then
+      color = "%c[green]"
+    else
+      color = "%c[red]"
+    end
+    local str_value = string.format(
+        "%s %s%+.0f %s",
+        game.translate_string( outfit_p.lang ), color, outfit_val, sn
+    )
+    return str_value
+end
+
+function try_add_actor_custom(list, obj)
+    --log1("try_add_actor_custom")
+
+    for k, v in pairs( outfit_ui ) do
+        local st = v.static
+        local outfit_val = v.val()
+        --log1("k=" .. k .. " v=" .. outfit_val .. " def=" .. v.def)
+        if outfit_val ~= v.def then
+            st:SetText(format_outfit_value(v, outfit_val - v.def))
+            list:AddWindow(v.static, false)
+        end
+    end
+end

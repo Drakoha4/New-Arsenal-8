@@ -1,0 +1,212 @@
+class "se_outfit" (cse_alife_item_custom_outfit)
+function se_outfit:__init (section) super (section)
+end
+function se_outfit:on_register()
+    cse_alife_item_custom_outfit.on_register(self)
+end
+function se_outfit:on_unregister()
+    cse_alife_item_custom_outfit.on_unregister(self)
+end
+
+modified_params = false
+function wpn_set_params(sobj)
+	if modified_params then -- при наличии таблицы с данными для замены
+
+        local iitem = sobj:get_inventory_item()
+        iitem.item_condition = modified_params.condition
+
+        local wpn = sobj:get_weapon()
+        wpn.addon_flags  = modified_params.addon_flags
+        wpn.ammo_type    = modified_params.ammo_type
+        wpn.ammo_elapsed = modified_params.ammo_elapsed
+
+        local wpn_m = sobj:get_weapon_m()
+        if wpn_m then
+            wpn_m.current_fire_mode = modified_params.current_firemode
+        end
+
+        local wpn_gl = sobj:get_weapon_gl()
+        if wpn_gl then
+            wpn.ammo_type_2    = modified_params.ammo_type_2
+            wpn.ammo_elapsed_2 = modified_params.ammo_elapsed_2
+        end
+
+		modified_params = false -- обнуляем табличку с исходными данными
+	end
+end
+
+class "se_weapon" (cse_alife_item_weapon)
+function se_weapon:__init (section) super (section)
+end
+function se_weapon:on_register()
+    cse_alife_item_weapon.on_register(self)
+end
+function se_weapon:on_unregister()
+    cse_alife_item_weapon.on_unregister(self)
+    --log1("se_weapon:on_unregister " .. self:section_name())
+    if not alife():is_unloading() then
+        jr_wpn_params.remove(self)
+    end
+end
+function se_weapon:on_before_register()
+    cse_alife_item_weapon.on_before_register(self)
+    wpn_set_params( self )
+end
+
+class "se_weapon_shotgun" (cse_alife_item_weapon_shotgun)
+function se_weapon_shotgun:__init (section) super (section)
+end
+function se_weapon_shotgun:on_register()
+    cse_alife_item_weapon_shotgun.on_register(self)
+end
+function se_weapon_shotgun:on_unregister()
+    cse_alife_item_weapon_shotgun.on_unregister(self)
+    --log1("se_weapon_shotgun:on_unregister " .. self:section_name())
+    if not alife():is_unloading() then
+        jr_wpn_params.remove(self)
+    end
+end
+function se_weapon_shotgun:on_before_register()
+    cse_alife_item_weapon_shotgun.on_before_register(self)
+    wpn_set_params( self )
+end
+
+class "se_weapon_magazined" (cse_alife_item_weapon_magazined)
+function se_weapon_magazined:__init (section) super (section)
+end
+function se_weapon_magazined:on_register()
+    cse_alife_item_weapon_magazined.on_register(self)
+end
+function se_weapon_magazined:on_unregister()
+    cse_alife_item_weapon_magazined.on_unregister(self)
+    --log1("se_weapon_magazined:on_unregister " .. self:section_name())
+    if not alife():is_unloading() then
+        jr_wpn_params.remove(self)
+    end
+end
+function se_weapon_magazined:on_before_register()
+    cse_alife_item_weapon_magazined.on_before_register(self)
+    wpn_set_params( self )
+end
+
+class "se_weapon_magazined_w_gl" (cse_alife_item_weapon_magazined_w_gl)
+function se_weapon_magazined_w_gl:__init (section) super (section)
+end
+function se_weapon_magazined_w_gl:on_register()
+    cse_alife_item_weapon_magazined_w_gl.on_register(self)
+end
+function se_weapon_magazined_w_gl:on_unregister()
+    cse_alife_item_weapon_magazined_w_gl.on_unregister(self)
+    --log1("se_weapon_magazined_w_gl:on_unregister " .. self:section_name())
+    if not alife():is_unloading() then
+        jr_wpn_params.remove(self)
+    end
+end
+function se_weapon_magazined_w_gl:on_before_register()
+    cse_alife_item_weapon_magazined_w_gl.on_before_register(self)
+    wpn_set_params( self )
+end
+
+class "se_item"	(cse_alife_item)
+function se_item:__init (section) super (section)
+end
+function se_item:on_register()
+    cse_alife_item.on_register(self)
+end
+function se_item:on_unregister()
+    cse_alife_item.on_unregister(self)
+end
+
+class "se_item_torch" (cse_alife_item_torch)
+function se_item_torch:__init (section) super (section)
+end
+function se_item_torch:on_register()
+    cse_alife_item_torch.on_register(self)
+end
+function se_item_torch:on_unregister()
+    cse_alife_item_torch.on_unregister(self)
+end
+
+class "se_quest_item" (cse_alife_item_document)
+function se_quest_item:__init (section) super (section)
+end
+function se_quest_item:on_register()
+    cse_alife_item_torch.on_register(self)
+end
+function se_quest_item:on_unregister()
+    cse_alife_item_torch.on_unregister(self)
+end
+
+class "se_physic" (cse_alife_object_physic)
+function se_physic:__init (section) super (section)
+end
+function se_physic:keep_saved_data_anyway()
+	return true
+end
+--function se_physic:on_register()
+--end
+--function se_physic:on_unregister()
+--end
+--function se_physic:can_switch_offline()
+--    return true
+--end
+--function se_physic:can_switch_online ()
+--    return false
+--end
+
+class "se_doc" (cse_alife_item_document)
+function se_doc:__init (section) super (section)
+    --log1("se_doc section: " .. section)
+	self.ini = nil
+	self.ini_initialized = false
+end
+--function se_doc:keep_saved_data_anyway()
+--	return true
+--end
+--function se_doc:on_register()
+--end
+--function se_doc:on_unregister()
+--end
+function se_doc:get_ini()
+	if not self.ini_initialized then
+		self.ini             = self:spawn_ini ()
+		self.ini_initialized = true
+
+		if self.ini:section_exist("spawner") then
+			self.spawner = xr_logic.parse_condlist(db.actor_proxy, "spawner", "cond", self.ini:r_string("spawner", "cond"))
+		end
+	end
+end
+function se_doc:fill_exclusives()
+	self:get_ini()
+end
+function se_doc:on_before_register()
+    cse_alife_item_document.on_before_register(self)
+	self:fill_exclusives()
+end
+function se_doc:can_switch_online ()
+    -- если есть родитель, то ничего не ломаем.
+    if self.parent_id ~= 65535 then
+       return true
+    end
+
+    if db.actor_proxy.online and db.actor:alive() == false then
+        return self.online
+    end
+
+	if self.ini == nil or self.spawner == nil then
+		return cse_alife_item_document.can_switch_online(self)
+	end
+
+	if self.online == false then
+	    return (xr_logic.pick_section_from_condlist(db.actor_proxy, self, self.spawner) ~= nil) and cse_alife_item_document.can_switch_online(self)
+    else
+        if xr_logic.pick_section_from_condlist(db.actor_proxy, self, self.spawner) ~= nil then
+			return true
+        end
+        return false
+    end
+end
+--function se_doc:can_switch_offline()
+--    return true
+--end

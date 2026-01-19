@@ -1,0 +1,36 @@
+--[[
+
+script to manage wpn custom parameters
+use jr_xvars.script to store data
+
+]]
+
+local wpn_params_prefix = "wpn_params_"
+
+-- wpn client object
+function get(wpn)
+    if wpn then
+        --log1("get wpn params for id="..wpn:id())
+        return jr_xvars.get_value_safe( wpn_params_prefix .. wpn:id() ) or {}
+    end
+end
+
+-- wpn client object
+function set(wpn, params)
+    if wpn then
+       --log1("set wpn params for id="..wpn:id())
+       if params and table.getn(params) > 0 then
+            jr_xvars.set_value( wpn_params_prefix .. wpn:id(), params )
+       else
+            jr_xvars.remove_value( wpn_params_prefix .. wpn:id() )
+       end
+    end
+end
+
+-- wpn server object
+function remove(wpn)
+    if wpn then
+        --log1("remove wpn params for id="..wpn.id)
+        jr_xvars.remove_value( wpn_params_prefix .. wpn.id )
+    end
+end

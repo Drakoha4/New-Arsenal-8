@@ -1,0 +1,713 @@
+function proceed()
+	local actor = db.actor
+
+	if not has_alife_info("warlab_floppy_have") and actor:object("floppy_disketka") ~= nil then
+		actor:give_info_portion("warlab_floppy_have")
+		if not has_alife_info("warlab_ad_boss_fight_started") and not has_alife_info("warlab_ad_boss_fight_aborted") then
+			actor:give_info_portion("warlab_ad_boss_fight_started")
+		end
+	end
+
+	if not has_alife_info("avp_secret_device_have") and actor:object("secret_device") ~= nil then
+		actor:give_info_portion("avp_secret_device_have")
+		sztalker.send_avp_exit_tip_01()
+	end
+
+	if not has_alife_info("jupiter_documents_have") and actor:object("jupiter_documents") ~= nil then
+		actor:give_info_portion("jupiter_documents_have")
+	end
+
+	if not has_alife_info("jupiter_labx8_pda_quest_have") and actor:object("labx8_pda") ~= nil then
+		actor:give_info_portion("jupiter_labx8_pda_quest_have")
+	end
+
+	if not has_alife_info("zat_mucis_disk_have") and actor:object("music_cddisk") ~= nil then
+		actor:give_info_portion("zat_mucis_disk_have")
+	end
+
+	if not has_alife_info("red_forest_liker_have") and actor:object("liker_baileys") ~= nil then
+		actor:give_info_portion("red_forest_liker_have")
+	end
+
+	if not has_alife_info("lost_village_kubik_rubik_have") and actor:object("kubik_rubik") ~= nil then
+		actor:give_info_portion("lost_village_kubik_rubik_have")
+	end
+
+	if not has_alife_info("marsh_flower_ameliya_have") and actor:object("flower_ameliya") ~= nil then
+		actor:give_info_portion("marsh_flower_ameliya_have")
+	end
+
+	if not has_alife_info("lost_village_icona_have") and actor:object("icona") ~= nil then
+		if not has_alife_info("lost_village_icona_info_gain") then
+			actor:give_info_portion("lost_village_icona_info_gain")
+		end
+		actor:give_info_portion("lost_village_icona_have")
+	end
+
+	if not has_alife_info("red_forest_explosive_charge_have") and actor:object("explosive_charge") ~= nil then
+		actor:give_info_portion("red_forest_explosive_charge_have")
+	end
+
+	if not has_alife_info("red_forest_lekarstvo_have") and actor:object("lekarstvo") ~= nil then
+		actor:give_info_portion("red_forest_lekarstvo_have")
+	end
+
+	if not has_alife_info("predbannik_box_cigara_have") and actor:object("box_cigara") ~= nil then
+		actor:give_info_portion("predbannik_box_cigara_have")
+	end
+
+	if not has_alife_info("marsh_container_rice_have") and actor:object("container_rice") ~= nil then
+		actor:give_info_portion("marsh_container_rice_have")
+	end
+
+	if not has_alife_info("hr_container_rice_have_alarm") and actor:object("container_rice") ~= nil then
+		actor:give_info_portion("hr_container_rice_have_alarm")
+		if not has_alife_info("hr_container_rice_payment") then
+			if relation_manager.community_relation("military", actor:id()) > -400 then
+				relation_registry.set_community_goodwill ("military", actor:id(), -5000)
+			end
+			if has_alife_info("guide_predbannik_allowed") then
+				actor:disable_info_portion("guide_predbannik_allowed")
+			end
+		end
+	end
+
+	if not has_alife_info("garbage_quest_find") and actor:object("wpn_mp5_m1") ~= nil then
+		actor:give_info_portion("garbage_quest_find")
+	end
+
+	if not has_alife_info("zat_poison_gas_ballon_have") and actor:object("poison_gas_ballon") ~= nil then
+		actor:give_info_portion("zat_poison_gas_ballon_have")
+	end
+
+	if not has_alife_info("brainlab_outfit_stalker_m1_found") and actor:object("outfit_stalker_m1") ~= nil then
+		actor:give_info_portion("brainlab_outfit_stalker_m1_found")
+	end
+
+	if not has_alife_info("yantar_outfit_specnaz_m1_found") and actor:object("outfit_specnaz_m1") ~= nil then
+		actor:give_info_portion("yantar_outfit_specnaz_m1_found")
+	end
+
+	if not has_alife_info("hr_outfit_svoboda_m1_found") and actor:object("outfit_svoboda_m1") ~= nil then
+		actor:give_info_portion("hr_outfit_svoboda_m1_found")
+	end
+
+	if not has_alife_info("peshera_quest_find") and actor:object("wpn_winchester_m1") ~= nil then
+		actor:give_info_portion("peshera_quest_find")
+	end
+
+	if not has_alife_info("swamp_quest_find") and actor:object("wpn_abakan_m2") ~= nil then
+		actor:give_info_portion("swamp_quest_find")
+	end
+
+	if not has_alife_info("escape_dynamite_have") and actor:object("dynamite") ~= nil then
+		actor:give_info_portion("escape_dynamite_have")
+	end
+
+	if not has_alife_info("limansk_secret_device_big_have") and actor:object("secret_device_big") ~= nil then
+		actor:give_info_portion("limansk_secret_device_big_have")
+	end
+
+	if not has_alife_info("escape_blockpost_case_have_alarm") and actor:object("quest_case_01") ~= nil then
+		actor:give_info_portion("escape_blockpost_case_have_alarm")
+		if not has_alife_info("escape_quest_case_01_commander_payment") then
+			if relation_manager.community_relation("military", actor:id()) > -400 then
+				relation_registry.set_community_goodwill ("military", actor:id(), -5000)
+			end
+			if has_alife_info("guide_predbannik_allowed") then
+				actor:disable_info_portion("guide_predbannik_allowed")
+			end
+		end
+	end
+
+	if not has_alife_info("agroprom_military_case_have_alarm") and actor:object("quest_case_02") ~= nil then
+		actor:give_info_portion("agroprom_military_case_have_alarm")
+		if not has_alife_info("agroprom_quest_case_02_commander_payment") then
+			if relation_manager.community_relation("military", actor:id()) > -400 then
+				relation_registry.set_community_goodwill ("military", actor:id(), -5000)
+			end
+			if has_alife_info("guide_predbannik_allowed") then
+				actor:disable_info_portion("guide_predbannik_allowed")
+			end
+		end
+	end
+
+	if not has_alife_info("predbannik_quest_case_have") and actor:object("quest_case_03") ~= nil then
+		actor:give_info_portion("predbannik_quest_case_have")
+	end
+
+	if not has_alife_info("predbannik_quest_case_have_alarm") and actor:object("quest_case_03") ~= nil then
+		actor:give_info_portion("predbannik_quest_case_have_alarm")
+		if not has_alife_info("predbannik_quest_case_03_commander_payment") then
+			if relation_manager.community_relation("military", actor:id()) > -400 then
+				relation_registry.set_community_goodwill ("military", actor:id(), -5000)
+			end
+			if has_alife_info("guide_predbannik_allowed") then
+				actor:disable_info_portion("guide_predbannik_allowed")
+			end
+		end
+	end
+
+	if not has_alife_info("jupiter_detector_quest_have") and actor:object("detector_super") ~= nil then
+		actor:give_info_portion("jupiter_detector_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notebook_quest_have") and actor:object("jupiter_notebook") ~= nil then
+		actor:give_info_portion("jupiter_notebook_quest_have")
+	end
+
+	if not has_alife_info("zaton_condensators_quest_have") and actor:object("condensators") ~= nil then
+		actor:give_info_portion("zaton_condensators_quest_have")
+	end
+
+	if not has_alife_info("zaton_transistors_quest_have") and actor:object("transistors") ~= nil then
+		actor:give_info_portion("zaton_transistors_quest_have")
+	end
+
+	if not has_alife_info("zaton_katushka_provoloki_quest_have") and actor:object("katushka_provoloki") ~= nil then
+		actor:give_info_portion("zaton_katushka_provoloki_quest_have")
+	end
+
+	if not has_alife_info("pri2_key_quest_have") and actor:object("pripyat_key") ~= nil then
+		actor:give_info_portion("pri2_key_quest_have")
+	end
+
+	if not has_alife_info("pri2_ks23_m1_quest_have") and actor:object("wpn_ks23_m1") ~= nil then
+		actor:give_info_portion("pri2_ks23_m1_quest_have")
+	end
+
+	if not has_alife_info("lost_village_bandit_ataka_have") then
+		if has_alife_info("lost_village_atacker_bandit_001_dead")
+			and has_alife_info("lost_village_atacker_bandit_002_dead")
+			and has_alife_info("lost_village_atacker_bandit_003_dead")
+			and has_alife_info("lost_village_atacker_bandit_004_dead")
+			and has_alife_info("lost_village_atacker_bandit_005_dead")
+			and has_alife_info("lost_village_atacker_bandit_006_dead")
+			and has_alife_info("lost_village_atacker_bandit_007_dead")
+			and has_alife_info("lost_village_atacker_bandit_008_dead")
+			and has_alife_info("lost_village_atacker_bandit_009_dead")
+			and has_alife_info("lost_village_atacker_bandit_010_dead")
+			and has_alife_info("lost_village_atacker_bandit_011_dead")
+			and has_alife_info("lost_village_atacker_bandit_012_dead") then
+			actor:give_info_portion("lost_village_bandit_ataka_have")
+		end
+	end
+
+	if not has_alife_info("hr_flaska_quest_have") and actor:object("flaska") ~= nil then
+		actor:give_info_portion("hr_flaska_quest_have")
+	end
+
+	if not has_alife_info("aver_outfit_quest_have") and actor:object("outfit_novice_m1") ~= nil then
+		actor:give_info_portion("aver_outfit_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_1_quest_have") and actor:object("jupiter_notes_1") ~= nil then
+		actor:give_info_portion("jupiter_notes_1_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_2_quest_have") and actor:object("jupiter_notes_2") ~= nil then
+		actor:give_info_portion("jupiter_notes_2_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_3_quest_have") and actor:object("jupiter_notes_3") ~= nil then
+		actor:give_info_portion("jupiter_notes_3_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_4_quest_have") and actor:object("jupiter_notes_4") ~= nil then
+		actor:give_info_portion("jupiter_notes_4_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_5_quest_have") and actor:object("jupiter_notes_5") ~= nil then
+		actor:give_info_portion("jupiter_notes_5_quest_have")
+	end
+
+	if not has_alife_info("jupiter_notes_quest_have") then
+		if has_alife_info("jupiter_notes_1_quest_have")
+			and has_alife_info("jupiter_notes_2_quest_have")
+			and has_alife_info("jupiter_notes_3_quest_have")
+			and has_alife_info("jupiter_notes_4_quest_have")
+			and has_alife_info("jupiter_notes_5_quest_have") then
+			actor:give_info_portion("jupiter_notes_quest_have")
+		end
+	end
+
+	if not has_alife_info("zaton_notes_1_quest_have") and actor:object("zaton_notes_1") ~= nil then
+		actor:give_info_portion("zaton_notes_1_quest_have")
+	end
+
+	if not has_alife_info("zaton_notes_2_quest_have") and actor:object("zaton_notes_2") ~= nil then
+		actor:give_info_portion("zaton_notes_2_quest_have")
+	end
+
+	if not has_alife_info("zaton_notes_3_quest_have") and actor:object("zaton_notes_3") ~= nil then
+		actor:give_info_portion("zaton_notes_3_quest_have")
+	end
+
+	if not has_alife_info("zaton_notes_quest_have") then
+		if has_alife_info("zaton_notes_1_quest_have")
+			and has_alife_info("zaton_notes_2_quest_have")
+			and has_alife_info("zaton_notes_3_quest_have") then
+			actor:give_info_portion("zaton_notes_quest_have")
+		end
+	end
+
+	if not has_alife_info("zaton_details_1_quest_have") and actor:object("kanifol") ~= nil then
+		actor:give_info_portion("zaton_details_1_quest_have")
+	end
+
+	if not has_alife_info("zaton_details_2_quest_have") and actor:object("textolite") ~= nil then
+		actor:give_info_portion("zaton_details_2_quest_have")
+	end
+
+	if not has_alife_info("zaton_details_3_quest_have") and actor:object("memory_module") ~= nil then
+		actor:give_info_portion("zaton_details_3_quest_have")
+	end
+
+	if not has_alife_info("zaton_details_quest_have") then
+		if has_alife_info("zaton_details_1_quest_have")
+			and has_alife_info("zaton_details_2_quest_have")
+			and has_alife_info("zaton_details_3_quest_have") then
+			actor:give_info_portion("zaton_details_quest_have")
+		end
+	end
+
+	if not has_alife_info("zaton_toolkit_1_quest_have") and actor:object("toolkit_1") ~= nil then
+		actor:give_info_portion("zaton_toolkit_1_quest_have")
+	end
+
+	if not has_alife_info("zaton_toolkit_2_quest_have") and actor:object("toolkit_2") ~= nil then
+		actor:give_info_portion("zaton_toolkit_2_quest_have")
+	end
+
+	if not has_alife_info("zaton_toolkit_3_quest_have") and actor:object("toolkit_3") ~= nil then
+		actor:give_info_portion("zaton_toolkit_3_quest_have")
+	end
+
+	if not has_alife_info("zaton_toolkit_quest_have") then
+		if has_alife_info("zaton_toolkit_1_quest_have")
+			and has_alife_info("zaton_toolkit_2_quest_have")
+			and has_alife_info("zaton_toolkit_3_quest_have") then
+			actor:give_info_portion("zaton_toolkit_quest_have")
+		end
+	end
+
+	if not has_alife_info("swamp_black_box_have") and actor:object("black_box") ~= nil then
+		if not has_alife_info("swamp_black_box_gain") then
+			actor:give_info_portion("swamp_black_box_gain")
+		end
+		if not has_alife_info("swamp_black_box_info") then
+			actor:give_info_portion("swamp_black_box_info")
+		end
+		actor:give_info_portion("swamp_black_box_have")
+	end
+
+	if not has_alife_info("f1_lucky_quest_have") and actor:object("bar_lucky_pda") ~= nil then
+		actor:give_info_portion("f1_lucky_quest_have")
+	end
+
+	if not has_alife_info("atp_nemec_ataka_have") then
+		if has_alife_info("atp_nemec_ataka_have_part1")
+			and has_alife_info("atp_nemec_ataka_have_part2")
+			and has_alife_info("atp_nemec_ataka_have_part3")
+			and has_alife_info("atp_nemec_ataka_have_part4")
+			and has_alife_info("atp_nemec_ataka_have_part5")
+			and has_alife_info("atp_nemec_ataka_have_part6") then
+			actor:give_info_portion("atp_nemec_ataka_have")
+		end
+	end
+
+	if not has_alife_info("atp_nemci_ataka_have") then
+		if has_alife_info("atp_nemci_ataka_have_part1")	and has_alife_info("atp_nemci_ataka_have_part2") then
+			actor:give_info_portion("atp_nemci_ataka_have")
+		end
+	end
+
+	if not has_alife_info("hr_cit_doctors_key_quest_have") and actor:object("cit_doctors_key") ~= nil then
+		actor:give_info_portion("hr_cit_doctors_key_quest_have")
+	end
+
+	if not has_alife_info("marsh_mil_svoboda_leader_pda_have") and actor:object("mil_svoboda_leader_pda") ~= nil then
+		actor:give_info_portion("marsh_mil_svoboda_leader_pda_have")
+	end
+
+	if not has_alife_info("bar_container_green_have") and actor:object("container_green") ~= nil then
+		actor:give_info_portion("bar_container_green_have")
+	end
+
+	if not has_alife_info("ds_predatel_card_have") and actor:object("predatel_card") ~= nil then
+		actor:give_info_portion("ds_predatel_card_have")
+	end
+
+	if not has_alife_info("rinok_exit_quest_have") then
+		if has_alife_info("rinok_uber_zoldat1_dead")
+			and has_alife_info("rinok_uber_zoldat2_dead")
+			and has_alife_info("rinok_uber_zoldat3_dead")
+			and has_alife_info("rinok_uber_zoldat4_dead")
+			and has_alife_info("rinok_uber_zoldat5_dead")
+			and has_alife_info("rinok_uber_zoldat6_dead")
+			and has_alife_info("rinok_uber_zoldat7_dead")
+			and has_alife_info("rinok_uber_zoldat8_dead")
+			and has_alife_info("rinok_uber_zoldat9_dead") then
+			actor:give_info_portion("rinok_exit_quest_have")
+		end
+	end
+
+	if not has_alife_info("dar_pass_flash_quest_have") and actor:object("dar_pass_flash") ~= nil then
+		actor:give_info_portion("dar_pass_flash_quest_have")
+	end
+
+	if not has_alife_info("warlab_evm_quest_have") and actor:object("evm") ~= nil then
+		actor:give_info_portion("warlab_evm_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_1_quest_have") and actor:object("rubels_1") ~= nil then
+		actor:give_info_portion("predbannik_rubels_1_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_3_quest_have") and actor:object("rubels_3") ~= nil then
+		actor:give_info_portion("predbannik_rubels_3_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_5_quest_have") and actor:object("rubels_5") ~= nil then
+		actor:give_info_portion("predbannik_rubels_5_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_10_quest_have") and actor:object("rubels_10") ~= nil then
+		actor:give_info_portion("predbannik_rubels_10_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_25_quest_have") and actor:object("rubels_25") ~= nil then
+		actor:give_info_portion("predbannik_rubels_25_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_50_quest_have") and actor:object("rubels_50") ~= nil then
+		actor:give_info_portion("predbannik_rubels_50_quest_have")
+	end
+
+	if not has_alife_info("predbannik_rubels_quest_have") then
+		if has_alife_info("predbannik_rubels_1_quest_have")
+			and has_alife_info("predbannik_rubels_3_quest_have")
+			and has_alife_info("predbannik_rubels_5_quest_have")
+			and has_alife_info("predbannik_rubels_10_quest_have")
+			and has_alife_info("predbannik_rubels_25_quest_have")
+			and has_alife_info("predbannik_rubels_50_quest_have") then
+			actor:give_info_portion("predbannik_rubels_quest_have")
+		end
+	end
+
+	if not has_alife_info("marsh_oxot_book_have") and actor:object("oxot_book") ~= nil then
+		actor:give_info_portion("marsh_oxot_book_have")
+	end
+
+	if not has_alife_info("marsh_bandit_fmradio_have") and actor:object("bandit_fmradio") ~= nil then
+		actor:give_info_portion("marsh_bandit_fmradio_have")
+	end
+
+	if not has_alife_info("aes_diplomat_quest_have") and actor:object("diplomat") ~= nil then
+		actor:give_info_portion("aes_diplomat_quest_have")
+	end
+end
+
+function process_info_portion(info_id)
+	if info_id == "lost_village_icona_info_gain" then
+		level_tasks.add_location_ser(story_ids.puzir_inventory_box_icona, "crlc_mdl", "aver_icona_secret_place")
+		return true
+	elseif info_id == "lost_village_icona_have" then
+		level_tasks.remove_location(story_ids.puzir_inventory_box_icona, "crlc_mdl")
+		return true
+	elseif info_id == "jupiter_documents_search" then
+		level_tasks.add_location_ser(story_ids.jupiter_documents, "crlc_big", "jupiter_documents_place")
+		return true
+	elseif info_id == "jupiter_documents_have" then
+		level_tasks.remove_location(story_ids.jupiter_documents, "crlc_big")
+		return true
+	elseif info_id == "jupiter_documents_search_done" then
+		level_tasks.add_location_ser(story_ids.exit_to_labx8, "crlc_big", "labx8_entrance_place")
+		return true
+	elseif info_id == "lx8_door_unlocked" then
+		level_tasks.remove_location(story_ids.exit_to_labx8, "crlc_big")
+		return true
+	elseif info_id == "pri_decoder_docs_conclusion_info" then
+		level_tasks.add_location_ser(story_ids.zaton_trader, "red_location", "zaton_trader_pri_decoder")
+		sztalker.send_pri_decoder_tip_01()
+		return true
+	elseif info_id == "pri_monolith_decoder_got" then
+		level_tasks.remove_location(story_ids.zaton_trader, "red_location")
+		return true
+	elseif info_id == "pri_first_time_in_pripyat2" then
+		level_tasks.add_location_ser(story_ids.sergej_pomidorov2, "blue_location", "javka")
+		return true
+	elseif info_id == "warlab_floppy_quest_start" then
+		sztalker.send_bar_floppy_tip_01()
+		return true
+	elseif info_id == "bar_container_green_gain" then
+		level_tasks.add_location_ser(story_ids.deadcity_container_green, "crlc_big", "deadcity_container_green_place")
+		return true
+	elseif info_id == "bar_container_green_have" then
+		level_tasks.remove_location(story_ids.deadcity_container_green, "crlc_big")
+		return true
+	end
+	return false
+end
+
+-- Dark Valley Borov quests
+function val_scope_quest_fail()
+	return has_alife_info("val_borov_dead") and not has_alife_info("val_scope_quest_done")
+end
+
+function val_f1_bandit_sifa_kill_quest_fail()
+	return has_alife_info("val_borov_dead") and not has_alife_info("f1_bandit_sifa_kill_quest_done")
+end
+
+-- Lost Village quests
+function lost_village_icona_quest_fail()
+	return has_alife_info("lost_village_deda_zombik_dead") and not has_alife_info("lost_village_icona_done")
+end
+
+function lost_village_icona_quest_failed()
+--	if db.actor then
+--		db.actor:iterate_inventory(del_icona,db.actor)
+--	end
+end
+
+function del_icona(npc, item)
+	if item == nil or alife():object(item:id()) == nil then return end
+	local section = item:section()
+	if section == "icona" then
+			alife():release(alife():object(item:id()))
+			alife():create("fake_icona",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+	end
+end
+
+function gain_info_about_icona()
+	local obj = alife():story_object(story_ids.puzir_inventory_box_icona)
+	if obj then
+		alife():create("icona", obj.position, obj.m_level_vertex_id, obj.m_game_vertex_id, obj.id)
+	end
+end
+
+function lost_village_kubik_rubik_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("lost_village_kubik_rubik_done")
+end
+
+function lost_village_defend_quest_fail()
+	return has_alife_info("lost_village_deda_zombik_dead") and not has_alife_info("lost_village_bandit_ataka_done")
+end
+
+function lost_village_vehicle_quest_fail()
+	return has_alife_info("lost_village_deda_zombik_dead") and not has_alife_info("lost_village_vehicle_quest_done")
+end
+
+-- Marsh quests
+function marsh_container_rice_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_container_rice_done")
+end
+
+function marsh_flower_ameliya_quest_fail()
+	return has_alife_info("marsh_marsh_oxotnik_leader_dead") and not has_alife_info("marsh_flower_ameliya_done")
+end
+
+function marsh_monster_part_1_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_monster_part_1_quest_done")
+end
+
+function marsh_monster_part_2_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_monster_part_2_quest_done")
+end
+
+function marsh_monster_part_3_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_monster_part_3_quest_done")
+end
+
+function marsh_monster_part_4_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_monster_part_4_quest_done")
+end
+
+function marsh_monster_part_5_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_monster_part_5_quest_done")
+end
+
+function marsh_mil_svoboda_leader_pda_quest_fail()
+	return has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_mil_svoboda_leader_pda_done")
+end
+
+-- Red Forest quests
+function red_forest_lekarstvo_quest_fail()
+	return has_alife_info("red_forest_lesnik_fedor_dead") and not has_alife_info("red_forest_lekarstvo_done")
+end
+
+function red_forest_explosive_charge_quest_fail()
+	return has_alife_info("red_forest_lesnik_fedor_dead") and not has_alife_info("red_forest_explosive_charge_done")
+end
+
+function red_forest_vehicle_quest_fail()
+	return has_alife_info("red_forest_lesnik_fedor_dead") and not has_alife_info("red_forest_vehicle_quest_done")
+end
+
+function red_forest_kill_voronin_quest_fail()
+	return (has_alife_info("red_forest_lesnik_fedor_dead") or has_alife_info("killer_actor_exit_killer_community")) and not has_alife_info("red_forest_kill_voronin_quest_done")
+end
+
+function red_forest_kill_lukash_quest_fail()
+	return (has_alife_info("red_forest_lesnik_fedor_dead") or has_alife_info("killer_actor_exit_killer_community")) and not has_alife_info("red_forest_kill_lukash_quest_done")
+end
+
+function red_forest_kill_boroda_quest_fail()
+	return (has_alife_info("red_forest_lesnik_fedor_dead") or has_alife_info("killer_actor_exit_killer_community")) and not has_alife_info("red_forest_kill_boroda_quest_done")
+end
+
+-- Zaton quests
+function zaton_music_disk_quest_fail()
+	return has_alife_info("predbannik_predbannik_barman_dead") and not has_alife_info("zat_mucis_disk_done")
+end
+
+function zaton_poison_gas_ballon_quest_fail()
+	return has_alife_info("zaton_zaton_trader_dead") and not has_alife_info("zat_poison_gas_ballon_done")
+end
+
+function zaton_condensators_quest_fail()
+	return has_alife_info("zaton_zaton_barman_dead") and not has_alife_info("zaton_condensators_quest_done")
+end
+
+function zaton_transistors_quest_fail()
+	return has_alife_info("zaton_zaton_barman_dead") and not has_alife_info("zaton_transistors_quest_done")
+end
+
+function zaton_katushka_provoloki_quest_fail()
+	return has_alife_info("zaton_zaton_barman_dead") and not has_alife_info("zaton_katushka_provoloki_quest_done")
+end
+
+function zaton_notes_quest_fail()
+	return has_alife_info("predbannik_predbannik_soldier_dead") and not has_alife_info("zaton_notes_quest_done")
+end
+
+function zaton_details_quest_fail()
+	return has_alife_info("zaton_zaton_barman_dead") and not has_alife_info("zaton_details_quest_done")
+end
+
+function zaton_toolkit_quest_fail()
+	return has_alife_info("zaton_zaton_barman_dead") and not has_alife_info("zaton_toolkit_quest_done")
+end
+
+-- Jupiter (Escape dynamite + detector super + gavaec + notes + kamaz) quests
+function escape_dynamite_quest_fail()
+	return has_alife_info("jupiter_stalker_boroda_dead") and not has_alife_info("escape_dynamite_done")
+end
+
+function jupiter_detector_quest_fail()
+	return has_alife_info("jupiter_stalker_boroda_dead") and not has_alife_info("jupiter_detector_quest_done")
+end
+
+function jupiter_vehicle_quest_fail()
+	return has_alife_info("jupiter_stalker_boroda_dead") and not has_alife_info("jupiter_vehicle_quest_done")
+end
+
+function jupiter_gavaec_quest_fail()
+	return has_alife_info("jupiter_stalker_gavaec_dead") and not has_alife_info("jupiter_gavaec_quest_done")
+end
+
+function jupiter_notes_quest_fail()
+	return has_alife_info("jupiter_stalker_gavaec_dead") and not has_alife_info("jupiter_notes_quest_done")
+end
+
+-- Swamp quests
+function swamp_monster_part_1_quest_fail()
+	return has_alife_info("swamp_swamp_trader_dead") and not has_alife_info("swamp_monster_part_1_quest_done")
+end
+
+function swamp_monster_part_2_quest_fail()
+	return has_alife_info("swamp_swamp_trader_dead") and not has_alife_info("swamp_monster_part_2_quest_done")
+end
+
+function swamp_monster_part_3_quest_fail()
+	return has_alife_info("swamp_swamp_trader_dead") and not has_alife_info("swamp_monster_part_3_quest_done")
+end
+
+-- Hiding road
+function hr_flaska_quest_fail()
+	return has_alife_info("hr_stalker_vano_dead") and not has_alife_info("hr_flaska_quest_done")
+end
+
+function hr_food_quest_fail()
+	return has_alife_info("hr_hr_woman_karina_dead") and not has_alife_info("hr_food_quest_done")
+end
+
+function hr_drink_quest_fail()
+	return has_alife_info("hr_hr_woman_karina_dead") and not has_alife_info("hr_drink_quest_done")
+end
+
+function hr_cit_doctors_key_quest_fail()
+	return has_alife_info("hr_stalker_zulus_dead") and not has_alife_info("hr_cit_doctors_key_quest_done")
+end
+
+-- Dead City
+function dc_ammo_quest_fail()
+	return has_alife_info("dc_stalker_bandit_barman_dead") and not has_alife_info("dc_ammo_quest_done")
+end
+
+-- Predbannik
+function predbannik_artefact_quest_fail()
+	return has_alife_info("predbannik_magazin_dead") and not has_alife_info("predbannik_artefact_quest_done")
+end
+
+function predbannik_rubels_quest_fail()
+	return has_alife_info("predbannik_predbannik_barman_dead") and not has_alife_info("predbannik_rubels_quest_done")
+end
+
+-- Aver
+function aver_medic_quest_fail()
+	return has_alife_info("aver_stalker_pierce_dead") and not has_alife_info("aver_medic_quest_done")
+end
+
+function aver_outfit_quest_fail()
+	return has_alife_info("aver_stalker_pierce_dead") and not has_alife_info("aver_outfit_quest_done")
+end
+
+
+-- Yantar_old
+function set_dm_intercept_completed()
+	if has_alife_info("yanold_dm_intercept_quest_start") and not has_alife_info("yanold_dm_intercept_quest_done") then
+		db.actor:give_info_portion("yanold_dm_intercept_quest_done")
+		sztalker.send_x14_tip_02()
+	end
+end
+
+function yanold_dm_intercept_quest_fail()
+	return has_alife_info("yanold_dm_intercept_quest_start") and not has_alife_info("yanold_dm_intercept_quest_done") and has_alife_info("monolit_way_start")
+end
+
+-- F1
+function f1_borov_kill_quest_fail()
+	return has_alife_info("f1_bandit_sifa_dead") and not has_alife_info("f1_borov_kill_quest_done")
+end
+
+function f1_lucky_quest_fail()
+	return has_alife_info("f1_ecolog_trader_dead") and not has_alife_info("f1_lucky_quest_done")
+end
+
+-- Dark_forest
+function can_teleport_drom_df_one()
+	local needed = 5
+	local count = 0
+
+	local function calc(temp, item)
+		if string.find(item:name(), "df_flower_ameliya") then
+			count = count + 1
+		end
+	end
+
+	db.actor:iterate_inventory(calc, db.actor)
+
+	if count >= needed and not has_alife_info("df_artefact_quest_have") then
+		db.actor:give_info_portion("df_artefact_quest_have")
+	end
+
+	return count >= needed
+end
+
+function can_teleport_drom_df_two()
+	return false
+end
+
+---------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------

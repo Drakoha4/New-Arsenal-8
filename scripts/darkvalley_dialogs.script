@@ -1,0 +1,35 @@
+-------------------------------------------------------------------------
+--	created:	2005/02/28
+--	created:	28:2:2005   16:08
+--	file ext:	script
+--	author:		Andrey Fidrya aka Zmey
+--  updated by: Oleg Kreptul (Haron)
+--
+--	purpose:	dialog support for Dark Valley
+-------------------------------------------------------------------------
+
+function val_rob_actor_has_money(actor, npc)
+	return actor:money() >= 800
+end
+
+function val_rob_actor_reloc_money(actor, npc)
+	dialogs.relocate_money(npc, 800, "out")
+end
+
+function val_escort_reward(npc, actor)
+	dialogs.relocate_money(npc, 1300, "in")
+	if math.random(100) < 33 then
+		dialogs.relocate_item_section(npc, "wpn_addon_1p29", "in")
+	elseif math.random(100) < 67 then
+		dialogs.relocate_item_section(npc, "wpn_addon_1p78", "in")
+	else
+		dialogs.relocate_item_section(npc, "wpn_addon_scope", "in")
+	end
+end
+
+function borov_give_val_key_to_underground(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "val_key_to_underground", "in")
+	if not has_alife_info("val_actor_has_borov_key") then
+		db.actor:give_info_portion("val_actor_has_borov_key")
+	end
+end

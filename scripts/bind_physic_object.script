@@ -1,0 +1,381 @@
+----------------------------------------------------------------------------------------------------
+-- Physic objects binding
+----------------------------------------------------------------------------------------------------
+-- Разработчик: Evgeniy Negrobov (Jon) jon@gsc-game.kiev.ua
+-- Доработки: Andrey Fidrya (Zmey) af@svitonline.com
+----------------------------------------------------------------------------------------------------
+
+local box_info_wnd
+--local cur_box_weight = 0
+--local max_box_weight = 0
+
+function init(obj)
+
+	----------------------------------------------------------------------------------------
+	-- Старые схемы
+	----------------------------------------------------------------------------------------
+
+	local ini = obj:spawn_ini()
+	if ini and ini:section_exist("animation") then
+		--obj:bind_object(handing_lamp_binder(obj))
+		abort("object '%s': animation section is deprecated, use logic + impulse combination", obj:name())
+		return
+	end
+
+	----------------------------------------------------------------------------------------
+	-- Новые схемы
+	----------------------------------------------------------------------------------------
+
+	-- Биндить предмет нет смысла, если у него нет секции logic
+	if (not ini) or (not ini:section_exist("logic") and not ini:section_exist("drop_box")) then
+		if obj:clsid() ~= clsid.projector
+		    and obj:clsid() ~= clsid.inventory_box
+		then
+            -- lights_hanging_lamp
+            if obj:section() == "lights_hanging_lamp" then
+                ogse_campfire.bind_unknown_light( obj )
+            else
+                ogse_signals.get_mgr():call( "on_bind_physic_object", obj )
+            end
+			return
+		end
+	end
+
+	db.storage[obj:id()] = { }
+	local new_binder = generic_physics_binder(obj)
+	obj:bind_object(new_binder)
+end
+
+---------------------------------------------------------------------------------------------
+class "generic_physics_binder" (object_binder)
+function generic_physics_binder:__init(obj) super(obj)
+    self.am = ogse_signals.get_mgr()
+	self.initialized = false
+	self.loaded = false
+end
+
+function generic_physics_binder:reload(section)
+	object_binder.reload(self, section)
+end
+
+function generic_physics_binder:reinit()
+	object_binder.reinit(self)
+
+	--printf("generic_physics_binder:reinit()")
+
+	--printf("_bp: generic_physics_binder: %s", self.object:name())
+	db.storage[self.object:id()] = { }
+
+	self.st = db.storage[self.object:id()]
+end
+
+function generic_physics_binder:update(delta)
+    --log1("in update " .. self.object:id())
+	object_binder.update(self, delta)
+
+	if not self.initialized and db.actor then
+		self.initialized = true
+		xr_logic.initialize_obj(self.object, self.st, self.loaded, db.actor, modules.stype_item)
+
+    	--' Запускаем ассоциированный с объектом партикл.
+    	local particle = utils.cfg_get_string(self.st.ini, self.st.section_logic, "particle", self.object, false, "", nil)
+    		if particle ~= nil then
+        		self.particle = particles_object(particle)
+        		self.particle:play_at_pos(self.object:position())
+    	end
+
+    	--' Дизаблим ассоциированный с объектом граф
+    	local graph_point_marker = utils.cfg_get_string(self.st.ini, self.st.section_logic, "graph_point_marker", self.object, false, "", nil)
+    	if graph_point_marker ~= nil then
+		    self.disable_graph_point = patrol(graph_point_marker):game_vertex_id(0)
+		    game_graph():accessible(self.disable_graph_point, false)
+			--printf("GRAPH POINT DISABLED")
+    	end
+
+        self.am:call( "on_ph_obj_first_update", self.object, delta )
+
+	    self.cur_box_weight = get_box_weight(self.object)
+	    self.max_box_weight = get_max_box_weight(self.object)
+	end
+
+	if self.st.active_section ~= nil or (self.object:spawn_ini() ~= nil and self.object:spawn_ini():section_exist("drop_box") == true) or self.object:clsid() == clsid.inventory_box then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "update", delta)
+		self.object:set_callback(callback.hit, generic_physics_binder.hit_callback, self)
+		self.object:set_callback(callback.death, generic_physics_binder.death_callback, self)
+		self.object:set_callback(callback.use_object, generic_physics_binder.use_callback, self)
+	end
+
+
+--	if self.object:clsid() == clsid.inventory_box and box_info_wnd ~= nil then
+--		if trunk_inv.trunk_is_opened() then
+--			box_info_wnd:hide()
+--		else
+--			box_info_wnd:show()
+--		end
+--	end
+
+ 	self.am:call( "on_physic_obj_update", self.object, delta )
+end
+
+function generic_physics_binder:net_spawn(data)
+	if not object_binder.net_spawn(self, data) then
+		return false
+	end
+
+	if self.object:spawn_ini() ~= nil and self.object:spawn_ini():section_exist("drop_box") == true then
+		self.box_items = xr_box.ph_item_box(self.object)
+	end
+
+--	if self.object:clsid() == clsid.inventory_box then
+		self.object:set_callback(callback.on_inv_box_item_take, self.on_put, self)
+		self.object:set_callback(callback.on_inv_box_item_drop, self.on_drop, self)
+--	end
+
+    self.am:call( "on_ph_spawn", self.object, self )
+	ph_car.build_btrs_table(self.object)
+	return true
+end
+
+function generic_physics_binder:net_destroy()
+	local st = db.storage[self.object:id()]
+	if st.active_scheme then
+		xr_logic.issue_event(self.object, st[st.active_scheme], "net_destroy")
+	end
+
+	if self.particle ~= nil then
+		self.particle:stop()
+	end
+
+	db.storage[self.object:id()] = nil
+
+	self.object:set_callback(callback.hit, nil)
+	self.object:set_callback(callback.death, nil)
+	self.object:set_callback(callback.use_object, nil)
+
+--	if self.object:clsid() == clsid.inventory_box then
+		self.object:set_callback(callback.on_inv_box_item_take, nil)
+		self.object:set_callback(callback.on_inv_box_item_drop, nil)
+--	end
+
+    self.am:call( "on_ph_net_destroy", self.object, self )
+	object_binder.net_destroy(self)
+end
+
+function generic_physics_binder:on_put(item)
+	local wnd = level.get_car_body_wnd()
+
+	if not wnd:IsShown() or db.actor:is_talking() then
+		return
+	end
+
+	self.cur_box_weight = get_box_weight(self.object)
+	self.max_box_weight = get_max_box_weight(self.object)
+
+	if box_info_wnd then
+		box_info_wnd:update_info(self.cur_box_weight, self.max_box_weight)
+	end
+
+	if self.object:story_id() ~= nil and (self.object:story_id() == 355 or self.object:story_id() == 1618 or self.object:story_id() == 1753) then
+		return
+	end
+
+    local target = level.get_car_body_target()
+	if target and target:id() == self.object:id() and self.cur_box_weight > self.max_box_weight then
+        --log1("check homyak")
+        local curr_time = time_global()
+        local last_time = self.last_time
+        if not last_time or curr_time > ( last_time + 2000 ) then
+		    news_manager.send_tip(db.actor, "homyak_detected", nil, "homyak", 1500)
+		    self.last_time = curr_time
+        end
+        self.object:transfer_item(item, db.actor)
+	end
+end
+
+function generic_physics_binder:on_drop(item)
+	local wnd = level.get_car_body_wnd()
+
+	if not wnd:IsShown() or db.actor:is_talking() then
+		return
+	end
+
+	self.cur_box_weight = get_box_weight(self.object)
+	self.max_box_weight = get_max_box_weight(self.object)
+
+	if box_info_wnd then
+		box_info_wnd:update_info(self.cur_box_weight, self.max_box_weight)
+	end
+end
+
+
+function generic_physics_binder:net_save_relevant()
+	--printf("generic_physics_binder:net_save_relevant(): self.object:name()='%s'", self.object:name())
+	return true
+end
+
+function generic_physics_binder:save(packet)
+	--printf("generic_physics_binder:save(): self.object:name()='%s'", self.object:name())
+	object_binder.save(self, packet)
+
+	xr_logic.save_obj(self.object, packet, not self.initialized)
+end
+
+function generic_physics_binder:load(reader)
+	self.loaded = true
+
+	--printf("generic_physics_binder:load(): self.object:name()='%s'", self.object:name())
+	object_binder.load(self, reader)
+
+	xr_logic.load_obj(self.object, reader)
+end
+
+function generic_physics_binder:use_callback(obj, who)
+	--xr_use.notify_on_use(obj, who)
+	if self.st.active_section then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "use_callback", obj, who)
+	end
+
+    self.am:call( "on_ph_obj_use", self.object, who )
+end
+
+function generic_physics_binder:hit_callback(obj, amount, local_direction, who, bone_index)
+	--printf("_bp: generic_physics_binder:hit_callback: obj='%s'", obj:name())
+	if self.st.ph_on_hit then
+		xr_logic.issue_event(self.object, self.st.ph_on_hit, "hit_callback", obj, amount, local_direction, who, bone_index)
+	end
+	if self.st.active_section then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "hit_callback", obj, amount, local_direction, who, bone_index)
+	end
+end
+
+function generic_physics_binder:death_callback(victim, who)
+--	printf("_bp: generic_physics_binder:death_callback: obj='%s'", victim:name())
+--	printf("_bp: generic_physics_binder:death_callback: obj='%s'", victim and victim:name() or self.object:name())
+	if self.st.active_section then
+		xr_logic.issue_event(self.object, self.st[self.st.active_scheme], "death_callback", victim, who)
+	end
+
+	if self.particle ~= nil then
+		self.particle:stop()
+	end
+
+	if self.disable_graph_point ~= nil then
+		game_graph():accessible(self.disable_graph_point, true)
+		--printf("GRAPH POINT ENABLED")
+	end
+
+	if self.object:spawn_ini() ~= nil and self.object:spawn_ini():section_exist("drop_box") == true then
+		self.box_items:spawn_items()
+	end
+
+	if self.object:section() == "m_car" then
+		if self.object:position():distance_to( db.actor:position() ) < 10 then
+			local h = hit()
+			h.draftsman = db.actor
+			h.direction = vector_rotate_y( db.actor:direction(), 180 )
+			h:bone( "bip01_spine" )
+			h.type = hit.explosion
+			h.power = 1000
+			h.impulse = 2000
+			db.actor:hit( h )
+		end
+	end
+end
+
+--
+-- Box limitation
+--
+function get_box_weight(box)
+	if box == nil then
+		return 0
+	end
+
+	local weight = 0.0
+	for i=0,box:inv_box_count()-1 do
+		weight = weight + box:object_from_inv_box(i):get_weight() or 0
+	end
+	return weight
+end
+
+function get_max_box_weight(box)
+	if box == nil then
+		return 0
+	end
+
+	local weight = 0.0
+	local box_visual = box:get_visual_name()
+
+	if box_visual == "physics\\box\\yzik_derevo_big" or box_visual == "physics\\box\\seif_01" or box_visual == "physics\\equipment_cache\\equipment_zaz968_case" then
+		weight = 500
+	elseif box_visual == "physics\\equipment_cache\\equipment_box_01_case" or box_visual == "physics\\equipment_cache\\equipment_box_02_case" then
+		weight = 450
+	elseif box_visual == "physics\\equipment_cache\\equipment_rucksack_01_case" or box_visual == "physics\\equipment_cache\\equipment_rucksack_02_case" then
+		weight = 350
+	elseif box_visual == "equipments\\item_box_01" or box_visual == "physics\\box\\expl_dinamit" then
+		weight = 300
+	elseif box_visual == "equipments\\item_rukzak" then
+		weight = 250
+	else
+		weight = 200
+	end
+
+	return weight
+end
+
+function show_box_info(target)
+	box_info_wnd = box_info_wnd or box_info()
+
+	if box_info_wnd then
+		box_info_wnd:show(target)
+	end
+end
+
+function hide_box_info()
+	if box_info_wnd then
+	    get_hud():RemoveDialogToRender(box_info_wnd)
+    end
+	box_info_wnd = nil
+	--collectgarbage("collect")
+	--cur_box_weight = 0
+	--max_box_weight = 0
+end
+
+--
+-- Box info
+--
+class "box_info" (CUIScriptWnd)
+function box_info:__init() super()
+	local xml = CScriptXmlInit()
+
+	xml:ParseFile("trunk_addon.xml")
+	xml:InitWindow("main", 0, self)
+
+	local bg = xml:InitStatic("char_info", self)
+
+	self.icon = xml:InitStatic("char_info:icon_static", bg)
+	self.name = xml:InitStatic("char_info:name_static", bg)
+	self.weight = xml:InitStatic("char_info:weight_static", bg)
+
+	get_hud():AddDialogToRender(self)
+end
+
+function box_info:show(target)
+	self.icon:InitTexture("vehicle_def_box")
+	self.name:SetTextST("inv_box_is_full")
+
+	local binder = target:binded_object()
+	self:update_info(binder.cur_box_weight, binder.max_box_weight)
+	self:Show(true)
+end
+
+function box_info:hide()
+	self:Show(false)
+end
+
+function box_info:update_info(cur, max)
+	if cur ~= nil and max ~= nil then
+		self.weight:SetText( string.format("%5.1f /%5.1f",cur, max) )
+	else
+		self.weight:SetText( string.format("%5.1f /%5.1f",0, 0) )
+	end
+end

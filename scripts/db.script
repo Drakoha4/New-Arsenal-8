@@ -1,0 +1,77 @@
+--[[------------------------------------------------------------------------------------------------
+База данных живых онлайновых объектов, зон и рестрикторов, актёра
+Чугай Александр
+--------------------------------------------------------------------------------------------------]]
+actor               = nil
+actor_proxy         = actor_proxy.actor_proxy()
+
+zone_by_name        = {}
+heli                = {}
+cars                = {}
+creature            = {} -- true - человек, false - животное (исключая торговца)
+artefacts			= {}
+
+storage             = {}
+sound               = {}
+
+net_spawning_obj    = false
+
+trader				= nil -- for mob_trader.script
+
+camp_storage        = {} -- for mob_camp.script
+story_by_id         = {} -- for xr_kamp.script
+info_restr          = {} -- for xr_gulag.script
+
+function add_obj( obj )
+	if ( obj:is_stalker() or obj:is_actor() ) then
+		creature[obj:id()] = true
+	elseif obj:is_monster() then
+		creature[obj:id()] = false
+	end
+end
+
+function del_obj( obj )
+	storage[obj:id()] = nil
+	creature[obj:id()] = nil
+	for id,npc in pairs(storage) do
+		if npc.enemy and npc.enemy:id() == obj:id() then npc.enemy = nil end
+	end
+end
+
+function add_zone( zone )
+	zone_by_name[zone:name()] = zone
+	add_obj( zone )
+end
+
+function del_zone( zone )
+	zone_by_name[zone:name()] = nil
+	del_obj( zone )
+end
+
+function add_actor( obj )
+	actor = obj
+	actor_proxy:net_spawn( obj )
+	add_obj( obj )
+end
+
+function del_actor()
+	del_obj( actor )
+	actor_proxy:net_destroy()
+	actor = nil
+end
+
+function add_heli(obj)
+	heli[obj:id()] = obj
+end
+
+function del_heli(obj)
+	heli[obj:id()] = nil
+end
+
+function add_car(obj)
+	cars[obj:id()] = obj
+end
+
+function del_car(obj)
+	cars[obj:id()] = nil
+end

@@ -1,0 +1,135 @@
+class "ui_cop_blood" (CUIScriptWnd)
+
+function ui_cop_blood:__init() super()
+  self:InitControls()
+end
+
+function ui_cop_blood:InitControls()
+    self:Init(0, 0, device().width, device().height)
+
+    local xml = CScriptXmlInit()
+    xml:ParseFile("ui_inGame2_radblood.xml")
+
+	self.blood_green = xml:InitStatic("blood_green", self)
+	self.blood_green:Show(false)
+
+   	self.blood_yellow = xml:InitStatic("blood_yellow", self)
+	self.blood_yellow:Show(false)
+
+	self.blood_orange = xml:InitStatic("blood_orange", self)
+	self.blood_orange:Show(false)
+
+	self.blood_red = xml:InitStatic("blood_red", self)
+	self.blood_red:Show(false)
+end
+
+
+function ui_cop_blood:Update()
+	CUIScriptWnd.Update(self)
+
+	self.blood_green:Show(false)
+	self.blood_yellow:Show(false)
+	self.blood_orange:Show(false)
+	self.blood_red:Show(false)
+
+	local bleeding = db.actor:get_bleeding()
+
+	if bleeding > 0 and bleeding < 0.25 then
+		self.blood_green:Show(true)
+	elseif bleeding > 0.25 and bleeding < 0.50 then
+		self.blood_yellow:Show(true)
+    elseif bleeding > 0.50 and bleeding < 0.75 then
+		self.blood_orange:Show(true)
+	elseif bleeding > 0.75 then
+		self.blood_red:Show(true)
+	end
+end
+
+local blood_hud = false
+
+function add_blood()
+    if not blood_hud then
+        blood_hud = ui_cop_blood()
+        get_hud():AddDialogToRender(blood_hud)
+    end
+end
+
+function remove_blood()
+    if blood_hud then
+        get_hud():RemoveDialogToRender(blood_hud)
+        blood_hud = false
+    end
+end
+
+class "ui_cop_rad" (CUIScriptWnd)
+
+function ui_cop_rad:__init() super()
+  self:InitControls()
+end
+
+function ui_cop_rad:InitControls()
+    self:Init(0, 0, device().width, device().height)
+
+    local xml = CScriptXmlInit()
+    xml:ParseFile("ui_inGame2_radblood.xml")
+
+	self.rad_green = xml:InitStatic("rad_green", self)
+	self.rad_green:Show(false)
+
+   	self.rad_yellow = xml:InitStatic("rad_yellow", self)
+	self.rad_yellow:Show(false)
+
+	self.rad_orange = xml:InitStatic("rad_orange", self)
+	self.rad_orange:Show(false)
+
+	self.rad_red = xml:InitStatic("rad_red", self)
+	self.rad_red:Show(false)
+end
+
+
+function ui_cop_rad:Update()
+	CUIScriptWnd.Update(self)
+
+	self.rad_green:Show(false)
+	self.rad_yellow:Show(false)
+	self.rad_orange:Show(false)
+	self.rad_red:Show(false)
+
+	local rad = db.actor.radiation * 100
+
+	if rad > 0 and rad < 25 then
+		self.rad_green:Show(true)
+	elseif rad > 25 and rad < 50 then
+		self.rad_yellow:Show(true)
+	elseif rad > 50 and rad < 75 then
+		self.rad_orange:Show(true)
+	elseif rad > 75 then
+		self.rad_red:Show(true)
+	end
+end
+
+local rad_hud = false
+
+function add_rad()
+    if not rad_hud then
+        rad_hud = ui_cop_rad()
+        get_hud():AddDialogToRender(rad_hud)
+    end
+end
+
+function remove_rad()
+    if rad_hud then
+        get_hud():RemoveDialogToRender(rad_hud)
+        rad_hud = false
+    end
+end
+
+function Update()
+	if has_alife_info("ui_inventory") then
+		ui_ingame2_cop_inventory.add_rad()
+		ui_ingame2_cop_inventory.add_blood()
+	else
+		ui_ingame2_cop_inventory.remove_rad()
+		ui_ingame2_cop_inventory.remove_blood()
+	end
+end

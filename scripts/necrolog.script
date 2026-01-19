@@ -1,0 +1,30 @@
+
+--aromatizer быстрые некрологи для мода Новый Арсенал. Если кто знает автора кода, сообщите мне и я допишу, а то лежал в виде текстового документа без опознавательных знаков.
+--Сообщения о смерти сталкеров в зоне алайфа приходят моментально. Указывается имя и группировка.
+--Заменил иконку нпс на "весёлого Роджера" из поста Купитман: https://www.amk-team.ru/forum/topic/12768-fotograf/?do=findComment&comment=1191367.
+--Таблица группировок из death_manager.script
+
+local community = {
+	["stalker"] = "Одиночка",
+	["dolg"] = "Долг",
+	["freedom"] = "Свобода",
+	["bandit"] = "Бандит",
+	["military"] = "Военный",
+	["zombied"] = "Зомби",
+	["ecolog"] = "Эколог",
+	["killer"] = "Наемник",
+	["monolith"] = "Монолит",
+	["arena_enemy"] = "Мясо",
+	["actor_dolg"] = "Мясо",
+	["actor_wermacht"] = "Мясо",
+	["stranger"] = "Охотник",
+	["trader"] = "Торговец",
+	["wermacht"] = "Вермахт"
+	}
+			
+function kill_npc(victim, who)
+  if victim and IsStalker(victim) then
+  local dead_news = "\\n%c[255,205,0,0]Погиб сталкер: %c[default]"..victim:character_name().."\\n%c[255,160,160,160]Группировка: %c[default]"..community[victim:character_community()]..""
+    db.actor:give_game_news(dead_news, "ui\\ui_icons_necrolog", Frect():set(0,0,123,87), 1, 10000)
+  end
+end

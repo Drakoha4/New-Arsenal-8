@@ -1,0 +1,2446 @@
+-- Global
+function who_is_actor(first_speaker, second_speaker)
+	local npc = second_speaker
+	if db.actor:id() ~= npc:id() then
+		npc	= first_speaker
+	end
+	return npc
+end
+
+function who_is_npc(first_speaker, second_speaker)
+	local npc = second_speaker
+	if db.actor:id() == npc:id() then
+		npc	= first_speaker
+	end
+	return npc
+end
+
+-- Jupiter documents
+function have_jupiter_documents(first_speaker, second_speaker)
+  	return db.actor:object("jupiter_documents") ~= nil
+end
+
+function give_jupiter_documents(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "jupiter_documents", "out")
+end
+
+
+-- Zaton music CD
+function barman_give_mucis_disk(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "music_cddisk", "in")
+end
+
+function have_music_disk(first_speaker, second_speaker)
+  	return db.actor:object("music_cddisk") ~= nil
+end
+
+function give_music_disk(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "music_cddisk", "out")
+	dialogs.relocate_money(first_speaker, 6000, "in")
+end
+
+
+-- Lost village kubik-rubik
+function zombik_give_kubik_rubik(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "kubik_rubik", "in")
+end
+
+function have_kubik_rubik(first_speaker, second_speaker)
+  	return db.actor:object("kubik_rubik") ~= nil
+end
+
+function give_kubik_rubik(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "kubik_rubik", "out")
+	dialogs.relocate_item_section(npc, "wpn_izh43_m1", "in")
+end
+
+
+-- Marsh Flower Ameliya
+function have_flower_ameliya(first_speaker, second_speaker)
+  	return db.actor:object("flower_ameliya") ~= nil
+end
+
+function give_flower_ameliya(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "flower_ameliya", "out")
+end
+
+
+-- Marsh container rice
+function have_container_rice(first_speaker, second_speaker)
+  	return db.actor:object("container_rice") ~= nil
+end
+
+function give_container_rice(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "container_rice", "out")
+	dialogs.relocate_item_section(npc, "vodka", "in")
+end
+
+
+-- Lost village icona&atack
+function have_icona(first_speaker, second_speaker)
+  	return db.actor:object("icona") ~= nil
+end
+
+function give_icona(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "icona", "out")
+	dialogs.relocate_item_section(npc, "outfit_stalker_m2", "in")
+end
+
+function give_lost_village_defend_rerward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 3000, "in")
+end
+
+
+-- Bribe functions
+function precond_has_5000_for_bribe()
+	return db.actor:money() >= 5000
+end
+
+function relocate_5000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 5000, "out")
+end
+
+function precond_has_10000_for_bribe()
+	return db.actor:money() >= 10000
+end
+
+function relocate_10000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 10000, "out")
+end
+
+function precond_has_15000_for_bribe()
+	return db.actor:money() >= 15000
+end
+
+function relocate_15000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 15000, "out")
+end
+
+function precond_has_20000_for_bribe()
+	return db.actor:money() >= 20000
+end
+
+function relocate_20000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 20000, "out")
+end
+
+function precond_has_30000_for_bribe()
+	return db.actor:money() >= 30000
+end
+
+function relocate_30000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 30000, "out")
+end
+
+function precond_has_40000_for_bribe()
+	return db.actor:money() >= 40000
+end
+
+function relocate_40000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 40000, "out")
+end
+
+function precond_has_50000_for_bribe()
+	return db.actor:money() >= 50000
+end
+
+function relocate_50000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 50000, "out")
+end
+
+function precond_has_100000_for_bribe()
+	return db.actor:money() >= 100000
+end
+
+function relocate_100000_for_bribe(actor, npc)
+	dialogs.relocate_money(npc, 100000, "out")
+end
+
+-- Red Forest lekarstvo & explosive charge
+function have_lekarstvo(first_speaker, second_speaker)
+  	return db.actor:object("lekarstvo") ~= nil
+end
+
+function give_lekarstvo(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "lekarstvo", "out")
+	dialogs.relocate_item_section(npc, "killer_scientific_outfit", "in")
+end
+
+function have_explosive_charge(first_speaker, second_speaker)
+  	return db.actor:object("explosive_charge") ~= nil
+end
+
+function give_explosive_charge(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "explosive_charge", "out")
+	dialogs.relocate_item_section(npc, "wpn_addon_scope_eotech", "in")
+end
+
+-- Red forest mercenary quests
+function give_voronin_kill_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 50000, "in")
+end
+
+function give_lukash_kill_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 40000, "in")
+end
+
+function give_boroda_kill_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 30000, "in")
+end
+
+
+-- Predbannik box cigara
+function have_box_cigara(first_speaker, second_speaker)
+  	return db.actor:object("box_cigara") ~= nil
+end
+
+function give_box_cigara(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "box_cigara", "out")
+end
+
+function sidor_give_box_cigara_sidor(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "box_cigara", "in")
+end
+
+
+-- Predbannik detector advances
+function actor_has_detector_elite(first_speaker, second_speaker)
+	return db.actor:object("detector_elite") ~= nil
+end
+
+function actor_has_money_for_detector_advances()
+	if has_alife_info("red_forest_liker_done") then
+		return db.actor:money() >= 20000
+	else
+		return db.actor:money() >= 30000
+	end
+end
+
+function give_detector_advances_to_actor(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "detector_advances", "in")
+	if has_alife_info("red_forest_liker_done") then
+		dialogs.relocate_money(second_speaker, 20000, "out")
+	else
+		dialogs.relocate_money(second_speaker, 30000, "out")
+	end
+end
+
+
+-- Red Forest Liker
+function lesnik_give_liker_baileys(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "liker_baileys", "in")
+end
+
+function have_liker_baileys(first_speaker, second_speaker)
+  	return db.actor:object("liker_baileys") ~= nil
+end
+
+function give_liker_baileys(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "liker_baileys", "out")
+	if has_alife_info("predbannik_detector_advances_received") then
+		dialogs.relocate_money(first_speaker, 3000, "in")
+	end
+end
+
+
+-- Zaton Poison Gas Ballon
+function have_poison_gas_ballon(first_speaker, second_speaker)
+  	return db.actor:object("poison_gas_ballon") ~= nil
+end
+
+function give_poison_gas_ballon(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "poison_gas_ballon", "out")
+	dialogs.relocate_money(first_speaker, 8000, "in")
+end
+
+
+-- Zaton condensators&transistors&details&toolkit
+function have_condensators(first_speaker, second_speaker)
+  	return db.actor:object("condensators") ~= nil
+end
+
+function give_condensators(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "condensators", "out")
+	dialogs.relocate_item_section(npc, "nebo_heavy_outfit", "in")
+end
+
+function have_transistors(first_speaker, second_speaker)
+  	return db.actor:object("transistors") ~= nil
+end
+
+function give_transistors(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "transistors", "out")
+	dialogs.relocate_item_section(npc, "af_plant", "in")
+end
+
+function have_katushka_provoloki(first_speaker, second_speaker)
+  	return db.actor:object("katushka_provoloki") ~= nil
+end
+
+function give_katushka_provoloki(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "katushka_provoloki", "out")
+	dialogs.relocate_item_section(npc, "wpn_rpk_m1", "in")
+end
+
+function have_details(first_speaker, second_speaker)
+	local item_sections =
+	{
+		[1] = "kanifol",
+		[2] = "textolite",
+		[3] = "memory_module"
+	}
+	local needed = 3
+	local count = 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function give_details(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 3
+	local j = 0
+	local section
+	local item_sections =
+	{
+		[1] = "kanifol",
+		[2] = "textolite",
+		[3] = "memory_module"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_details_reward(first_speaker, second_speaker)
+	for i=0, 3 do
+		dialogs.relocate_item_section(first_speaker, "ammo_23x81_dart", "in")
+		dialogs.relocate_item_section(first_speaker, "ammo_23x81_slug", "in")
+	end
+end
+
+function have_toolkit(first_speaker, second_speaker)
+	local item_sections =
+	{
+		[1] = "toolkit_1",
+		[2] = "toolkit_2",
+		[3] = "toolkit_3"
+	}
+	local needed = 3
+	local count = 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function give_toolkit(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 3
+	local j = 0
+	local section
+	local item_sections =
+	{
+		[1] = "toolkit_1",
+		[2] = "toolkit_2",
+		[3] = "toolkit_3"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_toolkit_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "nebo_exo_outfit", "in")
+end
+
+
+-- Zaton pripyat decoder
+function zaton_trader_give_pri_decoder(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "decoder", "in")
+end
+
+
+-- Jupiter dynamite
+function have_dynamite(first_speaker, second_speaker)
+  	return db.actor:object("dynamite") ~= nil
+end
+
+function give_dynamite(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "dynamite", "out")
+	dialogs.relocate_money(first_speaker, 15000, "in")
+end
+
+
+-- Jupiter detector
+function have_detector_super(first_speaker, second_speaker)
+  	return db.actor:object("detector_super") ~= nil
+end
+
+function give_detector_super(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "detector_super", "out")
+	if has_alife_info("freeplay") then
+		dialogs.relocate_money(first_speaker, 1000, "in")
+	else
+		dialogs.relocate_money(first_speaker, 10000, "in")
+	end
+end
+
+-- Jupiter notebook
+function have_notebook(first_speaker, second_speaker)
+  	return db.actor:object("jupiter_notebook") ~= nil
+end
+
+function give_notebook(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "jupiter_notebook", "out")
+	dialogs.relocate_money(first_speaker, 10000, "in")
+end
+
+-- Jupiter Gavaec
+function give_gavaec_reward_weapon(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_rpd44_m1", "in")
+end
+
+function give_gavaec_reward_ammo(first_speaker, second_speaker)
+	for i=0, 4 do
+		dialogs.relocate_item_section(first_speaker, "ammo_7.62x39_uz", "in")
+	end
+end
+
+function have_notes(first_speaker, second_speaker)
+	local item_sections =
+	{
+		[1] = "jupiter_notes_1",
+		[2] = "jupiter_notes_2",
+		[3] = "jupiter_notes_3",
+		[4] = "jupiter_notes_4",
+		[5] = "jupiter_notes_5"
+	}
+	local needed = 5
+	local count = 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function give_notes(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 5
+	local j = 0
+	local section
+	local item_sections =
+	{
+		[1] = "jupiter_notes_1",
+		[2] = "jupiter_notes_2",
+		[3] = "jupiter_notes_3",
+		[4] = "jupiter_notes_4",
+		[5] = "jupiter_notes_5"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Limansk secret device big
+function have_secret_device_big(first_speaker, second_speaker)
+  	return db.actor:object("secret_device_big") ~= nil
+end
+
+function give_secret_device_big(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "secret_device_big", "out")
+	dialogs.relocate_money(first_speaker, 30000, "in")
+end
+
+function have_secret_device_big_again()
+  	return db.actor:object("secret_device_big") ~= nil
+end
+
+function give_secret_device_big_again(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "secret_device_big", "in")
+end
+
+-- Predbannik quest case
+function have_pred_quest_case(first_speaker, second_speaker)
+  	return db.actor:object("quest_case_03") ~= nil
+end
+
+function give_pred_quest_case(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "quest_case_03", "out")
+	dialogs.relocate_item_section(npc, "wpn_akms_m1", "in")
+end
+
+-- East Pripyat key quest
+function have_pripyat_key(first_speaker, second_speaker)
+  	return db.actor:object("pripyat_key") ~= nil
+end
+
+function give_pripyat_key(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "pripyat_key", "out")
+	dialogs.relocate_item_section(npc, "protection_outfit_m1", "in")
+end
+
+function give_pripyat_key_to_actor(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "pripyat_key", "in")
+end
+
+-- East Pripyat ks23_m1 quest
+function have_ks23_m1(first_speaker, second_speaker)
+  	return db.actor:object("wpn_ks23_m1") ~= nil
+end
+
+function give_ks23_m1(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "wpn_ks23_m1", "out")
+end
+
+-- Hiding road flaska
+function have_flaska(first_speaker, second_speaker)
+  	return db.actor:object("flaska") ~= nil
+end
+
+function give_flaska(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "flaska", "out")
+end
+
+---------------------------------------------------------------------------------------------------
+-- Monster part quests
+---------------------------------------------------------------------------------------------------
+
+function marsh_give_moster_part_reward_5000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 5000, "in")
+end
+
+function marsh_give_moster_part_reward_7500(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 7500, "in")
+end
+
+function marsh_give_moster_part_reward_10000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 10000, "in")
+end
+
+function marsh_give_moster_part_reward_15000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 15000, "in")
+end
+
+function marsh_give_moster_part_reward_20000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 20000, "in")
+end
+
+function marsh_give_moster_part_reward_25000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 25000, "in")
+end
+
+function marsh_give_moster_part_reward_30000(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 30000, "in")
+end
+
+
+-- Boar and flesh
+function marsh_actor_has_needed_monster_part_1(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_flesh_eye",
+		[2] = "mutant_boar_leg"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  marsh_transfer_monster_part_1(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_flesh_eye",
+		[2] = "mutant_boar_leg"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Zombie, controller, fracture
+function marsh_actor_has_needed_monster_part_2(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_zombie_hand",
+		[2] = "mutant_fracture_hand",
+		[3] = "mutant_hand_kontroler"
+	}
+	local needed = 15
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  marsh_transfer_monster_part_2(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 15
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_zombie_hand",
+		[2] = "mutant_fracture_hand",
+		[3] = "mutant_hand_kontroler"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Pseudodog, bloodsucker, snork, poltergeist
+function marsh_actor_has_needed_monster_part_3(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_krovosos_jaw",
+		[2] = "mutant_snork_leg",
+		[3] = "mutant_poltergeist_glas"
+	}
+	local needed = 20
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  marsh_transfer_monster_part_3(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 20
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_krovosos_jaw",
+		[2] = "mutant_snork_leg",
+		[3] = "mutant_poltergeist_glas"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Chimera, pseudogigant, bibliotekar
+function marsh_actor_has_needed_monster_part_4(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_chimera_kogot",
+		[2] = "mutant_psevdogigant_hand",
+		[3] = "mutant_digitis_biblio"
+	}
+	local needed = 15
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  marsh_transfer_monster_part_4(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 15
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_chimera_kogot",
+		[2] = "mutant_psevdogigant_hand",
+		[3] = "mutant_digitis_biblio"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Zanoza, rat
+function marsh_actor_has_needed_monster_part_5(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_zanoza_leg",
+		[2] = "mutant_rat_spleen",
+		[3] = "mutant_ratlike_tail"
+	}
+	local needed = 30
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  marsh_transfer_monster_part_5(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 30
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_zanoza_leg",
+		[2] = "mutant_rat_spleen",
+		[3] = "mutant_ratlike_tail"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Dog
+function swamp_actor_has_needed_monster_part_1(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_dog_tail",
+		[2] = "mutant_wolf_tail",
+		[3] = "mutant_psevdodog_tail"
+	}
+	local needed = 20
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  swamp_transfer_monster_part_1(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 20
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_dog_tail",
+		[2] = "mutant_wolf_tail",
+		[3] = "mutant_psevdodog_tail"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Tushkan, tarakan
+function swamp_actor_has_needed_monster_part_2(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_face_tushkano",
+		[2] = "mutant_hand_tushkano",
+		[3] = "mutant_part_tarakan"
+	}
+	local needed = 30
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  swamp_transfer_monster_part_2(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 30
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_face_tushkano",
+		[2] = "mutant_hand_tushkano",
+		[3] = "mutant_part_tarakan"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Burer
+function swamp_actor_has_needed_monster_part_3(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "mutant_burer_hand"
+	}
+	local needed = 15
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  swamp_transfer_monster_part_3(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 15
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "mutant_burer_hand"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Hiding road food&drink
+function give_food_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 100, "in")
+end
+
+function give_drink_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 200, "in")
+end
+
+-- Hiding road food
+function hr_actor_has_needed_food(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "bread",
+		[2] = "kolbasa",
+		[3] = "conserva",
+		[4] = "naka",
+		[5] = "oreshki",
+		[6] = "ryba"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function hr_transfer_food(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "bread",
+		[2] = "kolbasa",
+		[3] = "conserva",
+		[4] = "naka",
+		[5] = "oreshki",
+		[6] = "ryba"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Hiding road drink
+function hr_actor_has_needed_drink(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "vodka",
+		[2] = "energy_drink",
+		[3] = "beer"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  hr_transfer_drink(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "vodka",
+		[2] = "energy_drink",
+		[3] = "beer"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function hr_guide_now_allowed(first_speaker, second_speaker)
+	if not has_alife_info("hr_guide_allowed") then
+		db.actor:give_info_portion("hr_guide_allowed")
+	end
+
+	if second_speaker:relation(first_speaker) ~= game_object.friend then
+		second_speaker:set_relation(game_object.friend, first_speaker)
+	end
+
+	level.add_pp_effector ("teleport.ppe", 4012, false)
+	level.add_pp_effector ("agr_u_fade.ppe", 2006, false)
+	dialogs.break_dialog(first_speaker, second_speaker, 0)
+	guide_manager.level.change_game_time(math.random(60, 120), 0, 0)
+	local snd_obj = xr_sound.get_safe_sound_object([[affects\heartbeat]])
+	snd_obj:play_no_feedback(first_speaker, sound_object.s2d, 0, vector(), 1.0)
+end
+
+-- Artefacts Pomidorov
+function pri2_actor_has_needed_artefacts(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "af_gold_fish",
+		[2] = "af_cristall",
+		[3] = "af_soul",
+		[4] = "af_dummy_glassbeads"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  pri2_transfer_artefacts(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "af_gold_fish",
+		[2] = "af_cristall",
+		[3] = "af_soul",
+		[4] = "af_dummy_glassbeads"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_pri2_artefacts_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "af_piramidka", "in")
+end
+
+-- Pomidorov AF detector
+function actor_has_af_detector(first_speaker, second_speaker)
+  	return db.actor:object("kittens") ~= nil
+end
+
+function give_af_detector_to_pomidorov(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "kittens", "out")
+	dialogs.relocate_item_section(npc, "wpn_pb_m1", "in")
+	dialogs.relocate_item_section(npc, "wpn_addon_sil_pb", "in")
+end
+
+-- Ammo
+function dc_actor_has_needed_ammo(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "ammo_12x70_buck",
+		[2] = "ammo_12x76_zhekan",
+		[3] = "ammo_12x76_dart",
+		[4] = "ammo_7.62x25_p",
+		[5] = "ammo_7.62x25_ps"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  dc_transfer_ammo(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "ammo_12x70_buck",
+		[2] = "ammo_12x76_zhekan",
+		[3] = "ammo_12x76_dart",
+		[4] = "ammo_7.62x25_p",
+		[5] = "ammo_7.62x25_ps"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Medic
+function aver_actor_has_needed_medic(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "medkit",
+		[2] = "medkit_army",
+		[3] = "medkit_scientic",
+		[4] = "bandage"
+	}
+	local needed = 20
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  aver_transfer_medic(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 20
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "medkit",
+		[2] = "medkit_army",
+		[3] = "medkit_scientic",
+		[4] = "bandage"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_medic_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 5000, "in")
+end
+
+
+-- Lab X14 DM Boss Fight
+function set_dm_fight_started(first_speaker, second_speaker)
+	local dm = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	sztalker_tasks.set_dm_intercept_completed()
+	actor:give_info_portion("labx_14_return_to_sarcofag")
+
+	local to_release = {}
+	for id, obj in alife():objects() do
+		if obj and (obj:name()=="exit_to_control_monolith_01" or obj:name()=="exit_to_sarcofag_01") then
+			--log1("Collect: "..obj:name())
+			table.insert(to_release, id)
+		end
+	end
+
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    --log1("Release: "..sobj:name())
+		    alife():release(sobj)
+    	end
+	end
+
+	guide_manager.teleport_to_rinok()
+end
+
+-- Warlab AD Boss Fight
+function set_ad_fight_started(first_speaker, second_speaker)
+	local ad = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+--	dialogs.relocate_item_section(actor, "stalker_outfit", "in")
+	dialogs.relocate_item_section(actor, "wpn_crowbar_punk", "in")
+
+	for i=0, 4 do
+		dialogs.relocate_item_section(actor, "medkit_scientic", "in")
+	end
+
+	if ad:relation(actor) ~= game_object.enemy then
+		ad:set_relation(game_object.enemy, actor)
+	end
+
+	if not has_alife_info("warlab_ad_boss_fight_started") then
+		actor:give_info_portion("warlab_ad_boss_fight_started")
+		actor:activate_slot(0)
+	end
+end
+
+function set_ad_fight_autostarted()
+	if has_alife_info("warlab_ad_boss_fight_aborted") or has_alife_info("df_player_choose_love") then
+		return
+	end
+
+	for i, t in pairs(db.creature) do
+		local ad = level.object_by_id(i)
+		if ad and t and ad:alive() then
+			if ad:name() == "warlab_woman_ada" then
+				if ad:relation(db.actor) ~= game_object.enemy then
+					ad:set_relation(game_object.enemy, db.actor)
+
+					alife():create("wolf_black", ad:position(), ad:level_vertex_id(), ad:game_vertex_id())
+
+					local particle = particles_object("anomaly2\\teleport_out_00")
+					if not particle:playing() then
+						particle:play_at_pos(ad:position())
+					end
+
+					local sound = sound_object("anomaly\\teleport_incoming")
+					if not sound:playing() then
+						sound:play_no_feedback(ad, sound_object.s3d, 0, ad:position(), 1.0)
+					end
+				end
+			end
+		end
+	end
+
+	if not has_alife_info("warlab_ad_boss_fight_autostarted") then
+		sztalker_timer.timeout(500, function() db.actor:give_info_portion("warlab_ad_boss_fight_autostarted") end)
+	end
+end
+
+-- Artefacts Predbannik
+function predbannik_actor_has_needed_artefacts(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "af_ice",
+		[2] = "af_gravi",
+		[3] = "af_dummy_spring",
+		[4] = "af_electra_green"
+	}
+	local needed = 15
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function predbannik_transfer_artefacts(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 15
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "af_ice",
+		[2] = "af_gravi",
+		[3] = "af_dummy_spring",
+		[4] = "af_electra_green"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+-- Borov scope quest
+function val_actor_has_needed_scopes(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "wpn_addon_scope_hk",
+		[2] = "wpn_addon_scope_ar15"
+	}
+	local needed = 10
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function val_transfer_scopes(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 10
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "wpn_addon_scope_hk",
+		[2] = "wpn_addon_scope_ar15"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_scopes_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "af_ice", "in")
+end
+
+-- Borov borov kill quest
+function give_f1_bandit_sifa_kill_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_m4_m2", "in")
+end
+
+function challenge_borov(first_speaker, second_speaker)
+	local borov = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if borov:relation(actor) ~= game_object.enemy then
+		borov:set_relation(game_object.enemy, actor)
+	end
+end
+
+-- Aver outfit quest
+function have_outfit_novice_m1(first_speaker, second_speaker)
+  	return db.actor:object("outfit_novice_m1") ~= nil
+end
+
+function give_outfit_novice_m1(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "outfit_novice_m1", "out")
+end
+
+function give_outfit_novice_m1_reward(first_speaker, second_speaker)
+	if math.random(100) < 33 then
+		dialogs.relocate_item_section(first_speaker, "wpn_addon_lcu", "in")
+	elseif math.random(100) < 67 then
+		dialogs.relocate_item_section(first_speaker, "wpn_addon_scope_cmore", "in")
+	else
+		dialogs.relocate_item_section(first_speaker, "wpn_addon_scope_magnum", "in")
+	end
+end
+
+-- Fraer Abakan_m2 dialog
+function fraer_has_abakan_m2(first_speaker, second_speaker)
+	local fraer = who_is_npc(first_speaker, second_speaker)
+	return fraer:object("wpn_abakan_m2") ~= nil
+end
+
+function give_abakan_m2_to_actor(first_speaker, second_speaker)
+	local fraer = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if fraer:object("wpn_abakan_m2") ~= nil then
+		fraer:transfer_item(fraer:object("wpn_abakan_m2"), actor)
+		news_manager.relocate_item(actor, "in", "wpn_abakan_m2")
+	end
+end
+
+-- Mutniy music disk dialog
+function challenge_mutniy(first_speaker, second_speaker)
+	local mutniy = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if mutniy:relation(actor) ~= game_object.enemy then
+		mutniy:set_relation(game_object.enemy, actor)
+	end
+end
+
+-- Mutniy UMP9 dialog
+function mutniy_has_ump9(first_speaker, second_speaker)
+	local mutniy = who_is_npc(first_speaker, second_speaker)
+	return mutniy:object("wpn_ump45_m1") ~= nil
+end
+
+function give_ump9_to_actor(first_speaker, second_speaker)
+	local mutniy = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if mutniy:object("wpn_ump45_m1") ~= nil then
+		mutniy:transfer_item(mutniy:object("wpn_ump45_m1"), actor)
+		news_manager.relocate_item(actor, "in", "wpn_ump45_m1")
+	end
+end
+
+-- Zaton-Predbannik army documents
+function have_notes_zaton(first_speaker, second_speaker)
+	local item_sections =
+	{
+		[1] = "zaton_notes_1",
+		[2] = "zaton_notes_2",
+		[3] = "zaton_notes_3"
+	}
+	local needed = 3
+	local count = 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function give_notes_zaton(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 3
+	local j = 0
+	local section
+	local item_sections =
+	{
+		[1] = "zaton_notes_1",
+		[2] = "zaton_notes_2",
+		[3] = "zaton_notes_3"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_notes_zaton_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_pkp_m1", "in")
+end
+
+-- Swamp black box
+function have_black_box(first_speaker, second_speaker)
+  	return db.actor:object("black_box") ~= nil
+end
+
+function give_black_box(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "black_box", "out")
+end
+
+function give_black_box_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "outfit_novice_m2", "in")
+end
+
+-- Vehicle quests
+-- Escape tractor
+function have_escape_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "mar_vehicle_tr13" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() < 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function have_escape_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "mar_vehicle_tr13" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() >= 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function give_escape_vehicle_reward(first_speaker, second_speaker)
+	db.actor:change_character_reputation(200)
+end
+
+function remove_escape_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "mar_vehicle_tr13" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Predbannik tractor
+function have_predbannik_vehicle(first_speaker, second_speaker)
+    for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "hr_vehicle_tr13" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() < 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function have_predbannik_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "hr_vehicle_tr13" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() >= 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function give_predbannik_vehicle_reward(first_speaker, second_speaker)
+	db.actor:change_character_reputation(300)
+end
+
+function remove_predbannik_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "hr_vehicle_tr13" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Red Forest buhanka
+function have_red_forest_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "generators_vehicle_uazbuhanka" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() < 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function have_red_forest_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "generators_vehicle_uazbuhanka" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 30 then
+				if car:get_car():GetfHealth() >= 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function give_red_forest_vehicle_reward(first_speaker, second_speaker)
+	db.actor:change_character_reputation(400)
+end
+
+function remove_red_forest_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "generators_vehicle_uazbuhanka" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Lost Village tractor
+function have_lost_village_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "aver_vehicle_tr13" then
+			dist = db.actor:position():distance_to(car:position())
+			if car:get_car():GetfHealth() < 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function have_lost_village_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "aver_vehicle_tr13" then
+			if car:get_car():GetfHealth() >= 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function give_lost_village_vehicle_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 5000, "in")
+end
+
+function remove_lost_village_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "aver_vehicle_tr13" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Yantar ZIL-131
+function have_yantar_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "dc_vehicle_zil131" then
+			if car:get_car():GetfHealth() < 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function have_yantar_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "dc_vehicle_zil131" then
+			if car:get_car():GetfHealth() >= 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function give_yantar_vehicle_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "af_compass", "in")
+end
+
+function remove_yantar_vehicle(first_speaker, second_speaker)
+    for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "dc_vehicle_zil131" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Jupiter Kamaz
+function have_jupiter_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "jup_kamaz_mil" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 50 then
+				if car:get_car():GetfHealth() < 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function have_jupiter_vehicle_safe(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "jup_kamaz_mil" then
+			dist = db.actor:position():distance_to(car:position())
+			if dist < 50 then
+				if car:get_car():GetfHealth() >= 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function give_jupiter_vehicle_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_m95", "in")
+end
+
+function remove_jupiter_vehicle(first_speaker, second_speaker)
+	for k, car in pairs(db.cars) do
+		if car and car:is_car() and car:name() == "jup_kamaz_mil" then
+
+			local trunk = trunk_inv.get_trunk_for_car(car)
+			for c=0,trunk:inv_box_count()-1 do
+				local pos = vector():mad(car:position(), vector():setHP(math.random()*math.pi*2, 0), 1.0+math.random()*2)
+				local it = trunk:object_from_inv_box(c)
+				trunk:drop_item_and_teleport(it, pos)
+				alife():set_switch_online(it:id(), true)
+				alife():set_switch_offline(it:id(), false)
+			end
+
+			alife():set_switch_online(car:id(), false)
+			alife():set_switch_offline(car:id(), true)
+		end
+	end
+end
+
+-- Sifa Borov kill quest
+function give_borov_kill_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_m4_m2", "in")
+
+	local sifa = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if sifa:relation(actor) ~= game_object.friend then
+		sifa:set_relation(game_object.friend, actor)
+	end
+
+	make_sifa_friends_friendly()
+end
+
+function make_sifa_quest_completable()
+	for i, t in pairs(db.creature) do
+		local sifa_company = level.object_by_id(id)
+		if sifa_company then
+			if t and sifa_company:alive() then
+			    if string.find(sifa_company:name(), "f1_bandit_sifa") or string.find(sifa_company:name(), "f1_sifa_friend_1") or string.find(sifa_company:name(), "f1_sifa_friend_2") then
+					if sifa_company:relation(db.actor) == game_object.enemy then
+						sifa_company:set_relation(game_object.neutral, db.actor)
+					end
+				end
+			end
+		end
+	end
+end
+
+function make_sifa_friends_friendly()
+	for i, t in pairs(db.creature) do
+		local sifa_friend = level.object_by_id(i)
+		if sifa_friend and t and sifa_friend:alive() then
+			if sifa_friend:name() == "f1_sifa_friend_1" or sifa_friend:name() == "f1_sifa_friend_2" then
+				if sifa_friend:relation(db.actor) ~= game_object.friend then
+					sifa_friend:set_relation(game_object.friend, db.actor)
+				end
+			end
+		end
+	end
+end
+
+function challenge_sifa(first_speaker, second_speaker)
+	local sifa = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if sifa:relation(actor) ~= game_object.enemy then
+		sifa:set_relation(game_object.enemy, actor)
+	end
+
+	challenge_sifa_friends()
+end
+
+function challenge_sifa_friends()
+	for i, t in pairs(db.creature) do
+		local sifa_friend = level.object_by_id(i)
+		if sifa_friend and t and sifa_friend:alive() then
+			if sifa_friend:name() == "f1_sifa_friend_1" or sifa_friend:name() == "f1_sifa_friend_2" then
+				if sifa_friend:relation(db.actor) ~= game_object.enemy then
+					sifa_friend:set_relation(game_object.enemy, db.actor)
+				end
+			end
+		end
+	end
+end
+
+-- F1 lucky quest
+function have_f1_bar_lucky_pda(first_speaker, second_speaker)
+  	return db.actor:object("bar_lucky_pda") ~= nil
+end
+
+function give_f1_bar_lucky_pda(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "bar_lucky_pda", "out")
+end
+
+function give_f1_bar_lucky_pda_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_usp_m2", "in")
+end
+
+-- Woman punch
+function woman_punch(first_speaker, second_speaker)
+	if second_speaker:relation(first_speaker) == game_object.friend then
+		xr_sound.set_sound_play(second_speaker, "reac_joke")
+		xr_abuse.add_abuse(second_speaker, 1)
+		dialogs.break_dialog(first_speaker, second_speaker, 0)
+		return
+	end
+
+	if math.random(100) < 50 then
+		rx_facer.add_anims(second_speaker)
+		dialogs.break_dialog(first_speaker, second_speaker, 0)
+		local snd_obj = xr_sound.get_safe_sound_object([[affects\hit_fist]])
+		snd_obj:play_no_feedback(first_speaker, sound_object.s2d, 0, vector(), 1.0)
+		level.add_cam_effector("camera_effects\\fusker.anm", 999, false, "")
+	else
+		xr_sound.set_sound_play(second_speaker, "reac_joke")
+		xr_abuse.add_abuse(second_speaker, 1)
+		dialogs.break_dialog(first_speaker, second_speaker, 0)
+	end
+end
+
+-- Hiding road Cit doctor's key
+function have_cit_doctors_key(first_speaker, second_speaker)
+  	return db.actor:object("cit_doctors_key") ~= nil
+end
+
+function give_cit_doctors_key(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "cit_doctors_key", "out")
+end
+
+function give_cit_doctors_key_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_m4_m1", "in")
+end
+
+function give_cit_doctors_key_dc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "cit_doctors_key", "in")
+end
+
+-- Marsh red card quest
+function have_mil_svoboda_leader_pda(first_speaker, second_speaker)
+  	return db.actor:object("mil_svoboda_leader_pda") ~= nil
+end
+
+function give_mil_svoboda_leader_pda(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "mil_svoboda_leader_pda", "out")
+end
+
+function give_mil_svoboda_leader_pda_pri(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "mil_svoboda_leader_pda", "in")
+end
+
+-- Bar container green
+function have_container_green(first_speaker, second_speaker)
+  	return db.actor:object("container_green") ~= nil
+end
+
+function give_container_green(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "container_green", "out")
+	dialogs.relocate_item_section(npc, "wpn_usp_m1", "in")
+end
+
+-- Bar Plichko quest
+function have_predatel_card(first_speaker, second_speaker)
+  	return db.actor:object("predatel_card") ~= nil
+end
+
+function give_predatel_card(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "predatel_card", "out")
+end
+
+function challenge_dolg_predatel(first_speaker, second_speaker)
+	local dolg_predatel = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if dolg_predatel:relation(actor) ~= game_object.enemy then
+		dolg_predatel:set_relation(game_object.enemy, actor)
+	end
+
+	challenge_dolg_predatel_friends()
+end
+
+function challenge_dolg_predatel_friends()
+	for i, t in pairs(db.creature) do
+		local dolg_predatel_friend = level.object_by_id(i)
+		if dolg_predatel_friend and t and dolg_predatel_friend:alive() then
+			if dolg_predatel_friend:character_community() == "freedom" then
+				if dolg_predatel_friend:relation(db.actor) ~= game_object.enemy then
+					dolg_predatel_friend:set_relation(game_object.enemy, db.actor)
+				end
+			end
+		end
+	end
+end
+
+function dolg_predatel_give_predatel_card(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "predatel_card", "in")
+end
+
+-- Smoke
+function pri2_actor_has_needed_smoke(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "cigara",
+		[2] = "sigaret"
+	}
+	local needed = 100
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function pri2_transfer_smoke(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 100
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "cigara",
+		[2] = "sigaret"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_pri2_smoke_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_ak109", "in")
+end
+
+-- Drug
+function aver_actor_has_needed_drug(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "antirad",
+		[2] = "drug_coagulant",
+		[3] = "drug_psy_blockade",
+		[4] = "drug_radioprotector"
+	}
+	local needed = 20
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function  aver_transfer_drug(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 20
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "antirad",
+		[2] = "drug_coagulant",
+		[3] = "drug_psy_blockade",
+		[4] = "drug_radioprotector"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_drug_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_addon_scope_1pn58", "in")
+end
+
+-- Lifter
+function zaton_actor_has_needed_lifter(first_speaker, second_speaker)
+	local item_sections	= {
+		[1] = "herkules",
+		[2] = "vitamin"
+	}
+	local needed = 30
+	local count	= 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function zaton_transfer_lifter(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 30
+	local j = 0
+	local section
+	local item_sections	= {
+		[1] = "herkules",
+		[2] = "vitamin"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_lifter_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "ammo_50bmg", "in")
+end
+
+-- x18 transiver quest
+function have_dar_pass_flash(first_speaker, second_speaker)
+  	return db.actor:object("dar_pass_flash") ~= nil
+end
+
+function give_dar_pass_flash(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "dar_pass_flash", "out")
+end
+
+function give_dar_pass_flash_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_fn2000_m1", "in")
+end
+
+-- Warlab EVM quest
+function have_warlab_evm(first_speaker, second_speaker)
+  	return db.actor:object("evm") ~= nil
+end
+
+function give_warlab_evm(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "evm", "out")
+end
+
+function give_warlab_evm_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_aug_m1", "in")
+end
+
+-- Predbannik rubels quest
+function have_rubels(first_speaker, second_speaker)
+	local item_sections =
+	{
+		[1] = "rubels_1",
+		[2] = "rubels_3",
+		[3] = "rubels_5",
+		[4] = "rubels_10",
+		[5] = "rubels_25",
+		[6] = "rubels_50"
+	}
+	local needed = 6
+	local count = 0
+	local item_section
+	local function calc(temp, item)
+		if item:section() == item_section then
+			count = count + 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		item_section = v
+		db.actor:iterate_inventory(calc, db.actor)
+	end
+	return count >= needed
+end
+
+function give_rubels(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+	local i = 6
+	local j = 0
+	local section
+	local item_sections =
+	{
+		[1] = "rubels_1",
+		[2] = "rubels_3",
+		[3] = "rubels_5",
+		[4] = "rubels_10",
+		[5] = "rubels_25",
+		[6] = "rubels_50"
+	}
+	local function transfer_object_item(temp, item)
+		if (item:section() == section and i ~= 0) then
+			actor:transfer_item(item, npc)
+			i = i - 1
+		end
+	end
+	for k,v in pairs(item_sections) do
+		section = v
+		j = i
+		actor:iterate_inventory(transfer_object_item, nil)
+		if ((j - i) ~= 0) then
+			news_manager.relocate_item(actor, "out", section, j - i)
+		end
+	end
+end
+
+function give_rubels_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 10000, "in")
+end
+
+-- Marsh oxot book quest
+function have_oxot_book(first_speaker, second_speaker)
+  	return db.actor:object("oxot_book") ~= nil
+end
+
+function give_oxot_book(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "oxot_book", "out")
+end
+
+function give_oxot_book_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_sks_m1", "in")
+	dialogs.relocate_item_section(first_speaker, "ammo_7.62x39_fmj", "in")
+end
+
+-- Marsh bandit fmradio quest
+function have_bandit_fmradio(first_speaker, second_speaker)
+  	return db.actor:object("bandit_fmradio") ~= nil
+end
+
+function give_bandit_fmradio(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "bandit_fmradio", "out")
+end
+
+function give_bandit_fmradio_reward(first_speaker, second_speaker)
+	dialogs.relocate_money(first_speaker, 5000, "in")
+end
+
+-- AES diplomat quest
+function have_aes_diplomat(first_speaker, second_speaker)
+  	return db.actor:object("diplomat") ~= nil
+end
+
+function give_aes_diplomat(first_speaker, second_speaker)
+	local npc = who_is_npc(first_speaker, second_speaker)
+	dialogs.relocate_item_section(npc, "diplomat", "out")
+end
+
+function give_aes_diplomat_reward(first_speaker, second_speaker)
+	dialogs.relocate_item_section(first_speaker, "wpn_ak12_m3", "in")
+end
+
+--AES Zob diplomat
+function zob_has_diplomat(first_speaker, second_speaker)
+	local zob = who_is_npc(first_speaker, second_speaker)
+	return zob:object("diplomat") ~= nil
+end
+
+function give_diplomat_to_actor(first_speaker, second_speaker)
+	local zob = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if zob:object("diplomat") ~= nil then
+		zob:transfer_item(zob:object("diplomat"), actor)
+		news_manager.relocate_item(actor, "in", "diplomat")
+	end
+end
+
+-- Borov FN FNX dialog
+function borov_has_fnx(first_speaker, second_speaker)
+	local borov = who_is_npc(first_speaker, second_speaker)
+	return borov:object("wpn_fnp45_m1") ~= nil
+end
+
+function give_fnx_to_actor(first_speaker, second_speaker)
+	local borov = who_is_npc(first_speaker, second_speaker)
+	local actor = who_is_actor(first_speaker, second_speaker)
+
+	if borov:object("wpn_fnp45_m1") ~= nil then
+		borov:transfer_item(borov:object("wpn_fnp45_m1"), actor)
+		news_manager.relocate_item(actor, "in", "wpn_fnp45_m1")
+	end
+end
+
+---------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------

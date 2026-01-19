@@ -1,0 +1,461 @@
+local treasure_manager = nil
+local random_treasure = true
+
+function parse_spawns(line)
+	if line == nil then
+		return {}
+	end
+
+	--' если default-ов больше, чем значений в ini, то забить недостающие последним значением из ini
+	local t = parse_names(line)
+	local n = table.getn(t)
+
+	local ret_table = {}
+	local k = 1
+
+	while k <= n do
+		local spawn = {}
+		spawn.section = t[k]
+		-- Проверяем что это не последняя запись
+		if t[k+1] ~= nil then
+			local p = tonumber(t[k+1])
+			-- проверяем что вторым числом задана вероятность, а не другая секция спавну
+			if p then
+				-- забиваем число
+				spawn.prob = p
+				k = k + 2
+			else
+				-- забиваем дефолт 1
+				spawn.prob = 1
+				k = k + 1
+			end
+		else
+			spawn.prob = 1
+			k = k + 1
+		end
+		table.insert(ret_table, spawn)
+	end
+	return ret_table
+end
+
+---------------------------------------------------------------------------------------------
+-- Loot money
+---------------------------------------------------------------------------------------------
+
+local money_real = 1
+
+function lootmoney(npc)
+	if npc ~= nil and not string.find(npc:section(),"arena") and npc:character_community()~="arena_enemy" and npc:character_community()~="wermacht" then
+		local money = npc:money()
+		if money ~= nil and money ~=0 then
+			local deadmoney = money
+
+			if money_real == 1 then
+			    local npc_rank = ranks.get_obj_rank_name(npc)
+				if npc_rank ~= nil then
+					if npc_rank == "novice" and deadmoney >=150 then
+						deadmoney=math.random(100,150)
+					elseif npc_rank == "experienced" and deadmoney >=300 then
+						deadmoney=math.random(200,300)
+					elseif npc_rank == "veteran" and deadmoney >=450 then
+						deadmoney=math.random(380,450)
+					elseif npc_rank == "master" and deadmoney >=600 then
+						deadmoney=math.random(500,600)
+					end
+				end
+			end
+
+            if math.random(100) < 50 then
+    			local news_texti = "\\n%c[255,255,0,0]Мёртвый сталкер: %c[default]"..npc:character_name().."\\n%c[255,255,0,0]Обнаружено денег на счёте: %c[default]"..game.translate_string(tostring(deadmoney).."руб.")
+    			db.actor:give_game_news(news_texti, "ui\\ui_iconsTotal", Frect():set(0,0,83,47), 1, 4000)
+    			db.actor:give_money(deadmoney)
+    			npc:give_money(-money)
+            end
+		end
+	end
+end
+
+
+function map_add_treasure( id, text )
+  local sobj = alife():object( id )
+  if sobj then
+    local spot
+    if is_indoor( sobj.level_name ) then
+      spot = "treasure"
+    else
+      spot = "crlc_big_treasure" .. math.random( 1, 4 )
+    end
+    level.map_add_object_spot_ser( id, spot, text )
+  end
+end
+
+
+function map_remove_treasure( id )
+  level.map_remove_object_spot( id, "treasure" )
+  for spot = 1, 4 do
+    level.map_remove_object_spot( id, "crlc_big_treasure" .. spot )
+  end
+end
+
+
+function map_has_treasure_spot( id )
+  if level.map_has_object_spot( id, "treasure" ) > 0 then
+    return true
+  end
+  for spot = 1, 4 do
+    if level.map_has_object_spot( id, "crlc_big_treasure" .. spot ) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+
+class "CTreasure"
+function CTreasure:__init()
+	--' На конструкторе вычитываем LTX и создаем заготовки квестов.
+	self.ini = ini_file("misc\\managers\\treasure_manager.ltx")
+
+	--' Итерируемся по всем настройкам фраз
+	if not self.ini:section_exist("list") then
+		abort("There is no section [list] in treasure_manager.ltx")
+	end
+	local n = self.ini:line_count("list")
+	local id, value = "",""
+
+	--' начальная установка
+	self.treasure_info = {}
+
+	for i=0,n-1 do
+		result, id, value	= self.ini:r_line("list",i,"","")
+
+		self.treasure_info[id] = {}
+
+		self.treasure_info[id].target		= utils.cfg_get_number(self.ini, id, "target", nil, true)
+		self.treasure_info[id].name			= utils.cfg_get_string(self.ini, id, "name", nil, true, "")
+		self.treasure_info[id].description	= utils.cfg_get_string(self.ini, id, "description", nil, true, "")
+		self.treasure_info[id].items		= parse_spawns(utils.cfg_get_string(self.ini, id, "items", nil, true, ""))
+
+		local community	= parse_names(utils.cfg_get_string(self.ini, id, "community", nil, false, "", "stalker, bandit, dolg, freedom"))
+		self.treasure_info[id].community = {}
+		for k,v in pairs(community) do
+			self.treasure_info[id].community[v] = true
+		end
+
+
+		if self.treasure_info[id].items == nil then
+			abort("cant find 'items' in %s", id)
+		end
+
+		self.treasure_info[id].condlist		= xr_logic.parse_condlist(db.actor_proxy, "treasure_manager", "condlist", utils.cfg_get_string(self.ini, id, "condlist", nil, false, "", ""))
+
+		--' Отметим тайник как новый
+		self.treasure_info[id].active = false
+		self.treasure_info[id].done = false
+
+		--print_table(self.treasure_info)
+	end
+
+	--' Вспомогательные таблицы для облегчения поиска
+	self.treasure_by_target = {}
+	for k,v in pairs(self.treasure_info) do
+		self.treasure_by_target[v.target] = k
+	end
+end
+
+local n_rank
+
+--' Юзание инициатора (возможность выдать тайник)
+function CTreasure:use(npc)
+	printf("TREASURE USE")
+	--lootmoney start
+	if (npc and db.actor) then
+		lootmoney(npc)
+	end
+	--lootmoney end
+	if npc ~= nil then
+		n_rank = npc:character_rank()
+	else
+		n_rank = 0
+	end
+	--' Нужно рандомно выбрать один из тайников.
+	local avail = {}
+	local tr_sum = 0
+
+	for k,v in pairs(self.treasure_info) do
+		if v.done == false and v.active == false and v.community[npc:character_community()] == true then
+			local treasure_prob = xr_logic.pick_section_from_condlist(db.actor, npc, v.condlist)
+
+			if treasure_prob == "" or treasure_prob == nil then
+				treasure_prob = 0
+			end
+
+			if tonumber(treasure_prob) >= 0 and
+			v.community[npc:character_community()] == true and
+			v.active == false
+			then
+				if tonumber(treasure_prob) == 100 then
+					self:give_treasure(k)
+				else
+					table.insert(avail, {k = k, prob = treasure_prob})
+					tr_sum = tr_sum + treasure_prob
+				end
+			end
+		end
+	end
+
+	if tr_sum == 0 or
+		math.random(100) < 75
+	then
+		return
+	end
+
+	local tr_w = math.random(tr_sum)
+	for k,v in pairs(avail) do
+		tr_w = tr_w - v.prob
+		if tr_w <= 0 then
+			--' Выдать тайник
+			self:give_treasure(v.k)
+			break
+		end
+	end
+end
+--' Сохранение
+function CTreasure:check()
+	--' Проверка тайников
+	for k,v in pairs(self.treasure_info) do
+		if v.active == false then
+			--' Выдать тайник
+			self:give_treasure(k)
+		end
+	end
+end
+
+function fix_spawn_item_in_inv(obj, item_id, item_obj) --Фикс пропадания доспавненного предмета при сейв/лоаде
+    obj:transfer_item(item_obj, obj)
+end
+
+--' Выдача тайника
+function CTreasure:give_treasure(k)
+	local v = self.treasure_info[k]
+	local obj = alife():story_object(v.target)
+
+	local treasures_get_details = jr_na_config.get().gameplay.treasures_get_details
+
+	if obj ~= nil then
+		news_manager.send_treasure(v.name, obj)
+
+		--' Пометить на карте
+		local text = ""
+		local treasure_descr_details = ""
+		if random_treasure and math.random(100) < 89 then
+			v.items = self:give_item_list()
+		end
+
+    	local game_obj = level.object_by_id(obj.id)
+
+		--' Сгенерить вещи
+		for kk,vv in pairs(v.items) do
+			for i=1,vv.prob do
+				local sobj = alife():create(vv.section,
+						obj.position,
+						obj.m_level_vertex_id,
+						obj.m_game_vertex_id,
+						obj.id)
+
+        		if game_obj then
+        			level.client_spawn_manager():add(sobj.id, -1, fix_spawn_item_in_inv, game_obj) --Фикс пропадания доспавненного предмета при сейв/лоаде
+        		end
+			end
+			if treasures_get_details then
+				local inv_name = sys_ini:r_string(vv.section,"inv_name")
+				if inv_name ~= nil then
+					treasure_descr_details = treasure_descr_details.."\\n - %c[255,155,238,23]"..game.translate_string(inv_name)
+				end
+			end
+		end
+
+		text = "%c[255,238,155,23]"..game.translate_string(v.name).."\\n".."%c[default]"..game.translate_string(v.description)
+
+		if treasures_get_details then
+			text = text .. treasure_descr_details
+		end
+
+        local treasures_hard_spots = jr_na_config.get().gameplay.treasures_hard_spots
+		if level.get_game_difficulty() == 3 or treasures_hard_spots then
+			map_add_treasure(obj.id, text)
+		else
+			level.map_add_object_spot_ser(obj.id, "treasure", text)
+		end
+
+		--' Пометим тайник как выданный
+		self.treasure_info[k].active = true
+		self.treasure_info[k].done = true
+
+--		-- Отправим тайник в оффлайн
+--		local sim = alife ()
+--		if sim ~= nil and obj.online then
+--			sim:set_switch_online  (obj.id, false)
+--			sim:set_switch_offline (obj.id, true)
+--			bind_stalker.treasure_safe[obj.id]=1 -- ставим в очередь на вывод в онлайн
+--		end
+	else
+		printf("TREASURE %s, target doesnt exist", k)
+	end
+end
+--' Снимаем отметку с тайника
+function CTreasure:treasure_empty(box, box_story_id)
+	printf("!!! treasure empty")
+	local k = self.treasure_by_target[box_story_id]
+
+	if k == nil or self.treasure_info[k] == nil then
+		return
+	end
+
+	self.treasure_info[k].active = false
+
+	map_remove_treasure(box:id())
+
+    ogse_signals.get_mgr():call( "on_treasure_empty", box, box_story_id )
+end
+
+--' Сохранение
+function CTreasure:save()
+  local treasures = {}
+  local active_cnt, done_cnt = 0, 0
+  for k, v in pairs( self.treasure_info ) do
+    -- пишем состояние только активных тайников
+    if v.active or v.done then
+      table.insert( treasures, { v.target, v.active, v.done } )
+      if v.active then active_cnt = active_cnt + 1 end
+      if v.done   then done_cnt   = done_cnt   + 1 end
+    end
+  end
+  jr_xvars.set_value(
+    "treasure_manager.treasures", treasures)
+
+--  log2(
+--    "[%s]: %s treasures saved (active/done): %s/%s",
+--    script_name(), table.getn( treasures ), active_cnt, done_cnt
+--  )
+end
+--' Загрузка
+function CTreasure:load()
+  local treasures = jr_xvars.get_value_safe( "treasure_manager.treasures" )
+  if not treasures then return end
+  local active_cnt, done_cnt = 0, 0
+  for _, item in ipairs( treasures ) do
+    local id, active, done = unpack( item )
+    local k    = self.treasure_by_target[ id ]
+    local info = self.treasure_info[ k ]
+    info.active = active
+    info.done   = done
+    if active then active_cnt = active_cnt + 1 end
+    if done   then done_cnt   = done_cnt   + 1 end
+
+--  log2(
+--    "[%s]: id: %s, active: %s, done: %s",
+--    script_name(), id, active, done
+--  )
+
+  end
+
+--  log2(
+--    "[%s]: %s treasures loaded (active/done): %s/%s",
+--    script_name(), table.getn( treasures ), active_cnt, done_cnt
+--  )
+end
+
+local rare_list     = treasure_manager_data.rare_list
+local solid_list    = treasure_manager_data.solid_list
+
+function CTreasure:give_item_list()
+	local rank = 1
+	local tabla = {}
+	-- сколько наименований предметов будет в тайнике
+	local i = math.random(1, 4)
+
+	if n_rank == nil then
+		n_rank = math.random(1, 12)*100 end
+	if n_rank <= 300 then
+		rank = 1
+	elseif n_rank <=600 then
+		rank = 2
+	elseif n_rank <= 900 then
+		rank = 3
+	else
+		rank = 4
+	end
+
+	for j = 1, i, 1 do
+		local cnt = 0
+		local spawn = {}
+
+		if math.random(100) < 95 then
+			if rank == 1 then
+				spawn.section = solid_list.novice_section[math.random(table.getn(solid_list.novice_section))]
+			elseif rank == 2 then
+				spawn.section = solid_list.experienced_section[math.random(table.getn(solid_list.experienced_section))]
+			elseif rank == 3 then
+				spawn.section = solid_list.veteran_section[math.random(table.getn(solid_list.veteran_section))]
+			else
+				spawn.section = solid_list.master_section[math.random(table.getn(solid_list.master_section))]
+			end
+		else
+			if rank == 1 then
+				spawn.section = rare_list.novice_section[math.random(table.getn(rare_list.novice_section))]
+			elseif rank == 2 then
+				spawn.section = rare_list.experienced_section[math.random(table.getn(rare_list.experienced_section))]
+			elseif rank == 3 then
+				spawn.section = rare_list.veteran_section[math.random(table.getn(rare_list.veteran_section))]
+			else
+				spawn.section = rare_list.master_section[math.random(table.getn(rare_list.master_section))]
+			end
+		end
+
+		-- установка кол-ва предметов в зависимости от секции
+		local s = tostring(spawn.section)
+		local cls = sys_ini:r_string(s, "class")
+
+		if cls == "AMMO" then
+			-- патроны
+			cnt = math.random(1,3)
+		elseif cls == "E_STLK" or cls == "W_SILENC" or cls == "W_GLAUNC" or string.find(cls, "WP_") then
+			-- броники, оружие
+			cnt = 1
+		elseif string.find(s, "af") ~= nil or string.find(s, "mutant") ~= nil then
+			cnt = math.random(1,2)
+		else
+			cnt = math.random(1,5)
+		end
+
+		-- сохраняем инфу о текущем предмете
+		spawn.prob = cnt
+		table.insert(tabla, spawn)
+	end
+	return tabla
+end
+
+function get_treasure_manager()
+	if treasure_manager == nil then
+		treasure_manager = CTreasure()
+	end
+	return treasure_manager
+end
+
+function take_item_from_box(box, box_story_id)
+	--printf("!!! take item from box %s", tostring(box:is_inv_box_empty()))
+	if box:is_inv_box_empty() == true then
+		get_treasure_manager():treasure_empty(box, box_story_id)
+	end
+end
+
+function save(p)
+	get_treasure_manager():save(p)
+end
+function load(p)
+	get_treasure_manager():load(p)
+end
+function clear_treasure_manager()
+	treasure_manager = nil
+end

@@ -1,0 +1,126 @@
+class "timeout_timer" ( ogse_qt.quick_timer )
+function timeout_timer:__init( delay, fun, ... ) super( delay )
+  self.fun  = fun
+  self.args = { ... }
+end
+function timeout_timer:taction()
+  self.fun( unpack( self.args ) )
+end
+
+function timeout( ... )
+  local t = timeout_timer( ... )
+  local d = debug.getinfo( 2, "S" )
+  if d then
+    t:set_script_name( d.source )
+  end
+  t:start()
+  return t
+end
+
+
+class "condition_timer" ( ogse_qt.quick_timer )
+function condition_timer:__init( fun1, fun2, fun3 )
+  self.fun1 = fun1
+  self.fun2 = fun2
+  self.fun3 = fun3
+end
+function condition_timer:condition()
+  return self.fun1( self )
+end
+function condition_timer:action()
+  self.fun2( self )
+end
+function condition_timer:update()
+  if self.fun3 then self.fun3( self ) end
+end
+
+function wait_condition( ... )
+  local t = condition_timer( ... )
+  local d = debug.getinfo( 2, "S" )
+  if d then
+    t:set_script_name( d.source )
+  end
+  t:start()
+  return t
+end
+
+function exec_periodic( freq, f, ... )
+  local args = { ... }
+  local t = wait_condition(
+    function() return false end,
+    function() end,
+    function( timer )
+      if freq then timer:reschedule( freq ) end
+      f( timer, unpack( args ) )
+    end
+  )
+  local d = debug.getinfo( 2, "S" )
+  if d then
+    t:set_script_name( d.source )
+  end
+  return t
+end
+
+class "exec_on_update_timer" ( ogse_qt.quick_timer )
+function exec_on_update_timer:__init( fun, ... )
+  self.fun  = fun
+  self.args = { ... }
+end
+function exec_on_update_timer:condition()
+  return not sleep_manager.is_sleep_active()
+end
+function exec_on_update_timer:action()
+  self.fun( unpack( self.args ) )
+end
+
+function exec_on_update( ... )
+  local t = exec_on_update_timer( ... )
+  local d = debug.getinfo( 2, "S" )
+  if d then
+    t:set_script_name( d.source )
+  end
+  t:start()
+  return t
+end
+
+function release_online(npc_id)
+   local s_npc = alife():object(npc_id)
+   s_npc.force_offline = true
+   go_offline_kill_timer(npc_id):start()
+end
+
+-- служебный таймер, ждущий ухода в оффлайн
+class "go_offline_kill_timer" (ogse_qt.quick_timer)
+function go_offline_kill_timer:__init(npc_id) super()
+   self.npc_id = npc_id -- запоминаем в таймере id непися
+end
+function go_offline_kill_timer:condition()
+   return (not level.object_by_id(self.npc_id)) -- ждём исчезновения клиентского объекта
+end
+function go_offline_kill_timer:action()
+   local sobj = alife():object(self.npc_id)
+   if sobj then
+      alife():release(sobj)
+   end
+end
+
+function force_offline(npc_id)
+   local s_npc = alife():object(npc_id)
+   s_npc.force_offline = true
+   go_offline_watch_timer(npc_id):start()
+end
+
+-- служебный таймер, ждущий ухода в оффлайн
+class "go_offline_watch_timer" (ogse_qt.quick_timer)
+function go_offline_watch_timer:__init(npc_id) super()
+   self.npc_id = npc_id -- запоминаем в таймере id непися
+end
+function go_offline_watch_timer:condition()
+   return (not level.object_by_id(self.npc_id)) -- ждём исчезновения клиентского объекта
+end
+function go_offline_watch_timer:action()
+   local s_npc = alife():object(self.npc_id)
+   if s_npc then
+      s_npc.force_offline = nil -- отправляем обратно в онлайн
+   end
+end

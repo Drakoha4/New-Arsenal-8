@@ -1,0 +1,32 @@
+function attach( sm )
+    local sprint_effects = jr_na_config.get().gameplay.sprint_effects
+    if level.get_game_difficulty() == 3 or sprint_effects then
+	    sm:subscribe({ signal = "on_before_update", fun = this.on_before_update })
+    end
+end
+
+local normal_fov = false;
+local normal_cam_inert = false;
+
+function on_before_update()
+	local is_running = get_actor_obj():is_actor_sprinting()
+	if is_running then
+		if not normal_fov then
+			normal_fov = db.actor:get_camera_fov()
+			db.actor:set_camera_fov( normal_fov + 10 )
+		end
+        if not normal_cam_inert then
+    	    normal_cam_inert = get_con_float("cam_inert")
+            level.set_cam_inert(0.6)
+        end
+	else
+		if normal_fov then
+			db.actor:set_camera_fov( normal_fov )
+			normal_fov = false
+		end
+        if normal_cam_inert then
+            level:set_cam_inert(normal_cam_inert)
+            normal_cam_inert = false
+        end
+	end
+end

@@ -1,0 +1,222 @@
+local items =
+{
+  ["bread"] 		= "bread",
+
+  ["kolbasa"] 		= "food",
+  ["conserva"] 		= "food",
+  ["naka"] 		    = "food",
+  ["ryba"] 		    = "food",
+  ["oreshki"] 		= "food",
+
+  ["energy_drink"] 	= "beer",
+  ["beer"] 		    = "beer",
+  ["herkules"] 		= "beer",
+  ["voda"] 		    = "water",
+
+  ["vodka"] 		= "vodka",
+  ["kefir"] 		= "water",
+  ["flaska_water"]	= "water",
+
+-- medkits & bandage
+  ["medkit"] 		    = "meds",
+  ["medkit_army"] 	    = "meds",
+  ["medkit_scientic"] 	= "meds",
+  ["bandage"] 		    = "bandage",
+
+-- antirad & bandage
+  ["antirad"] 		= "antirad",
+
+  ["vitamin"] 		= "pills",
+
+  ["drug_coagulant"] 		= "pills",
+  ["drug_psy_blockade"] 	= "pills",
+  ["drug_radioprotector"] 	= "pills",
+
+-- smoking
+  ["sigaret"] 		= "smoking",
+  ["cigara"] 		= "smoking"
+}
+
+-- set proper path to sound files
+local sounds =
+{
+  ["vodka"] 	= "inventory\\inv_vodka",
+  ["pills"] 	= "inventory\\inv_pills",
+  ["beer"] 	    = "inventory\\inv_beer",
+  ["water"] 	= "inventory\\inv_softdrink",
+  ["food"] 	    = "inventory\\inv_food",
+  ["meds"] 	    = "inventory\\inv_medkit",
+  ["bandage"] 	= "inventory\\inv_bandage",
+  ["antirad"] 	= "inventory\\inv_pills",
+  ["ryba"] 	    = "inventory\\inv_ryba",
+  ["bread"] 	= "inventory\\inv_bread",
+  ["smoking"]	= "inventory\\inv_cigar"
+}
+
+local ppe =
+{
+  ["antirad"] = "psychic",
+  ["medkit"] = "exhaustion",
+  ["medkit_army"] = "escape",
+  ["medkit_scientic"] = "noise",
+  ["energy_drink"] = "brighten"
+}
+
+function before_use_item(item)
+end
+
+local item_in_use = 0
+
+function use_inventory_item(obj)
+	if obj == nil or alife():object(obj:id()) == nil then
+		return
+	end
+
+	if obj:section() == "cat_bag" then
+		spawn_cat_guard()
+	elseif obj:section() == "sleeping_bag" then
+		if sleep_manager then
+			sleep_manager.new_sleep(obj)
+		end
+	end
+
+	local i_type = items[obj:section()]
+	if i_type ~= nil then
+		local snd = sounds[i_type]
+		sound = sound_object(snd)
+		sound:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+
+        --if not has_alife_info("ui_inventory") then
+            if item_in_use == 0 then
+       		    db.actor:hide_weapon()
+            end
+            item_in_use = item_in_use + 1
+       		sztalker_timer.timeout(sound:length() * 1.15, function()
+                item_in_use = item_in_use - 1
+                if item_in_use == 0 then
+       			    db.actor:restore_weapon()
+                end
+       		end)
+
+            local pp = ppe[obj:section()]
+       		if pp then
+                level.add_pp_effector( pp .. ".ppe", 1021, true )
+
+                sztalker_timer.timeout(sound:length() * 1.8, function()
+                    level.remove_pp_effector( 1021 )
+                end)
+            end
+
+            if get_actor_obj():is_actor_sprinting() then
+                get_actor_obj():press_action(key_bindings.kSPRINT_TOGGLE)
+            end
+        --end
+	end
+
+    update_inventory_window()
+end
+
+function spawn_cat_guard()
+	if not db.actor then
+		return
+	end
+
+	for id, cat in alife():objects() do
+		if cat then
+			if cat:section_name() == "cat_guard" and cat:alive() then
+				alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+				news_manager.send_tip(db.actor, "only_one_cat_guard", nil, "catbag", 1000)
+				return
+			end
+		end
+	end
+
+	if sztalker_car and sztalker_car.in_car then
+		alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+		news_manager.send_tip(db.actor, "no_cat_guard_in_car", nil, "catbag", 1000)
+		return
+	end
+
+	if not has_alife_info("warlab_floppy_quest_done") and level.name() == "warlab" then
+		alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+		news_manager.send_tip(db.actor, "no_cat_guard_in_warlab", nil, "catbag", 1000)
+		return
+	end
+
+	if level.name() == "l03_rinok" then
+		alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+		news_manager.send_tip(db.actor, "no_cat_guard_in_warlab", nil, "catbag", 1000)
+		return
+	end
+
+	alife():create("cat_guard",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id())
+end
+
+function check_cat_guard()
+	if not db.actor then
+		return
+	end
+
+	local cat = false
+	for id, sobj in alife():objects() do
+		if sobj and level.name() ~= "warlab" and level.name() ~= "atp_for_test22" and level.name() ~= "dark_forest" and level.name() ~= "l03_rinok" then
+			if sobj:section_name() == "cat_guard" and sobj:alive() and object_location_id(sobj) ~= object_location_id(db.actor) then
+                cat = sobj
+			end
+		end
+	end
+
+	if cat then
+    		if level.map_has_object_spot(cat, "monster_part_location") then
+    			level.map_remove_object_spot(db.actor, "monster_part_location")
+    		end
+
+    		alife():release(cat)
+		if not has_alife_info("game_end_na") then
+	   		alife():create("cat_guard",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id())
+		end
+	end
+end
+
+function on_item_to_belt(obj)
+	if obj == nil or alife():object(obj:id()) == nil then
+		return
+	end
+
+    -- that is to move ammo to ruck if g_ammunition_on_belt is off
+    if obj:is_ammo() and get_con_string("g_ammunition_on_belt") ~= "on" then
+        sztalker_timer.exec_on_update(
+        function()
+            db.actor:move_to_ruck(obj)
+            update_inventory_window()
+        end)
+    end
+end
+
+function on_key_press(key)
+	if key == bind_to_dik(key_bindings.kNA_USE_ANTIRAD) then
+		local it = db.actor:object("antirad")
+		if it then
+			news_manager.hud_msg(string.format( game.translate_string("na_use_chemical").." "..game.translate_string(sys_ini:r_string(it:section(), "inv_name"))) )
+			db.actor:eat(it)
+		end
+	elseif key == bind_to_dik(key_bindings.kNA_USE_FOOD) then
+		local it = db.actor:object("bread") or db.actor:object("kolbasa") or db.actor:object("conserva") or db.actor:object("ryba") or db.actor:object("naka") or db.actor:object("oreshki")
+		if it then
+			news_manager.hud_msg(string.format( game.translate_string("na_eat_food").." "..game.translate_string(sys_ini:r_string(it:section(), "inv_name"))) )
+			db.actor:eat(it)
+  		end
+	elseif key == bind_to_dik(key_bindings.kNA_USE_DRINK) then
+		local it = db.actor:object("energy_drink") or db.actor:object("beer")
+		if it then
+			news_manager.hud_msg(string.format( game.translate_string("na_drink_drink").." "..game.translate_string(sys_ini:r_string(it:section(), "inv_name"))) )
+			db.actor:eat(it)
+  		end
+	elseif key == bind_to_dik(key_bindings.kNA_USE_CHEMICAL) then
+		local it = db.actor:object("herkules") or db.actor:object("vitamin")
+		if it then
+			news_manager.hud_msg(string.format( game.translate_string("na_use_chemical").." "..game.translate_string(sys_ini:r_string(it:section(), "inv_name"))) )
+			db.actor:eat(it)
+  		end
+	end
+end

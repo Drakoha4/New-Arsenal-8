@@ -1,0 +1,215 @@
+function yantar_give_bad_psy_helmet(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "bad_psy_helmet", "in")
+	sztalker.new_yantar_lcs()
+end
+
+function yantar_give_good_psy_helmet(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "good_psy_helmet", "in")
+	sztalker.new_yantar_lcs()
+end
+
+function yantar_give_quest_artefact(first_speaker, second_speaker)
+	if not has_alife_info("yantar_ecolog_give_reward") then
+		dialogs.relocate_item_section(second_speaker, "af_cristall_flower", "in")
+		db.actor:give_info_portion("yantar_ecolog_give_reward")
+	end
+end
+
+function actor_set_ecolog(actor, npc)
+	printf("ACTOR NOW IN [ECOLOG] COMMUNITY")
+	if db.actor then
+		update_info_portions_ecolog()
+		db.actor:set_character_community("actor_ecolog", 0, 0)
+--		db.actor:give_info_portion("ecolog_actor_in_ecolog_community")
+	end
+	return true
+end
+
+function receive_ecolog_equipment(first_speaker, second_speaker)
+	if math.random(100) < 33 then
+		dialogs.relocate_item_section(second_speaker, "wpn_lr300", "in")
+		dialogs.relocate_item_section(second_speaker, "medkit_scientic", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_5.56x45_ss190", "in")
+		dialogs.relocate_item_section(second_speaker, "protection_outfit", "in")
+		if not has_alife_info("ecolog_service_equipment_received_33") then
+			db.actor:give_info_portion("ecolog_service_equipment_received_33")
+		end
+
+	elseif math.random(100) < 67 then
+		dialogs.relocate_item_section(second_speaker, "wpn_p90", "in")
+		dialogs.relocate_item_section(second_speaker, "medkit_scientic", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_5.7x28_fmj", "in")
+		dialogs.relocate_item_section(second_speaker, "protection_outfit", "in")
+		if not has_alife_info("ecolog_service_equipment_received_67") then
+			db.actor:give_info_portion("ecolog_service_equipment_received_67")
+		end
+
+	else
+		dialogs.relocate_item_section(second_speaker, "wpn_wincheaster1300", "in")
+		dialogs.relocate_item_section(second_speaker, "medkit_scientic", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_12x70_buck", "in")
+		dialogs.relocate_item_section(second_speaker, "protection_outfit", "in")
+		if not has_alife_info("ecolog_service_equipment_received_100") then
+			db.actor:give_info_portion("ecolog_service_equipment_received_100")
+		end
+	end
+end
+
+function actor_in_ecolog(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_ecolog"
+	end
+	return false
+end
+
+function update_info_portions_ecolog()
+	if has_alife_info("bar_dolg_community_leader_done") then
+		db.actor:disable_info_portion("bar_dolg_community_leader_done")
+		if not has_alife_info("bar_actor_exit_dolg_community") then
+			db.actor:give_info_portion("bar_actor_exit_dolg_community")
+		end
+	end
+	if has_alife_info("mil_leader_attach_community") then
+		db.actor:disable_info_portion("mil_leader_attach_community")
+		if not has_alife_info("mil_actor_exit_freedom_community") then
+			db.actor:give_info_portion("mil_actor_exit_freedom_community")
+		end
+	end
+	if has_alife_info("monolith_actor_in_monolith_community") then
+		db.actor:disable_info_portion("monolith_actor_in_monolith_community")
+		if not has_alife_info("monolith_actor_exit_monolith_community") then
+			db.actor:give_info_portion("monolith_actor_exit_monolith_community")
+		end
+	end
+	if has_alife_info("killer_actor_in_killer_community") then
+		db.actor:disable_info_portion("killer_actor_in_killer_community")
+		if not has_alife_info("killer_actor_exit_killer_community") then
+			db.actor:give_info_portion("killer_actor_exit_killer_community")
+		end
+	end
+	if has_alife_info("bandit_actor_in_bandit_community") then
+		db.actor:disable_info_portion("bandit_actor_in_bandit_community")
+		if not has_alife_info("bandit_actor_exit_bandit_community") then
+			db.actor:give_info_portion("bandit_actor_exit_bandit_community")
+		end
+	end
+end
+
+
+function actor_can_join_ecolog(actor, npc)
+	if not db.actor then
+		return false
+	end
+	if relation_manager.community_relation("ecolog", db.actor:id()) < 0 then
+		return false
+	elseif actor_in_ecolog(actor, npc) then
+		return false
+	else
+		return true
+	end
+end
+
+function actor_can_not_join_ecolog(actor, npc)
+	return not actor_can_join_ecolog(actor, npc)
+end
+
+function actor_in_enemy_community(actor, npc)
+	if relation_manager.actor_in_freedom(actor, npc) then
+		return true
+	elseif relation_manager.actor_in_monolith(actor, npc) then
+		return true
+	elseif relation_manager.actor_in_killer(actor, npc) then
+		return true
+	elseif relation_manager.actor_in_bandit(actor, npc) then
+		return true
+	else
+		return false
+	end
+end
+
+function actor_not_in_enemy_community(actor, npc)
+	return not actor_in_enemy_community(actor, npc)
+end
+
+function actor_in_friendly_community(actor, npc)
+	if dialogs.actor_in_dolg(actor, npc) then
+		return true
+	else
+		return false
+	end
+end
+
+function actor_not_in_friendly_community(actor, npc)
+	return not actor_in_friendly_community(actor, npc)
+end
+
+
+function have_secret_device(first_speaker, second_speaker)
+  	return first_speaker:object("secret_device") ~= nil
+end
+
+function give_secret_device(first_speaker, second_speaker)
+	if first_speaker:object("secret_device") ~= nil then
+		dialogs.relocate_item_section(second_speaker, "secret_device", "out")
+	end
+
+	if not has_alife_info("avp_secret_device_done") then
+		db.actor:give_info_portion("avp_secret_device_done")
+	end
+end
+
+
+function have_labx8_pda(first_speaker, second_speaker)
+  	return first_speaker:object("labx8_pda") ~= nil
+end
+
+function give_labx8_pda(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "labx8_pda", "out")
+	dialogs.relocate_item_section(first_speaker, "outfit_exo_m1", "in")
+end
+
+ function have_kruglov_flash(first_speaker, second_speaker)
+  	return first_speaker:object("kruglov_flash") ~= nil
+end
+
+function give_kruglov_flash(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "kruglov_flash", "out")
+end
+
+function give_ecolog_outfit(first_speaker, second_speaker)
+	if not has_alife_info("yan_ecolog_outfit_given") then
+		if math.random(100) < 89 then
+--			local current_detector = db.actor:item_in_slot(8)
+--			if current_detector ~= nil then
+--				db.actor:drop_item(current_detector)
+				dialogs.relocate_item_section(second_speaker, "detector_elite", "in")
+--				db.actor:transfer_item(current_detector,db.actor)
+--			end
+		else
+			dialogs.relocate_item_section(second_speaker, "ecolog_outfit", "in")
+		end
+		db.actor:give_info_portion("yan_ecolog_outfit_given")
+	end
+end
+
+function yan_professor_talk_outfit (first_speaker, second_speaker)
+	if not has_alife_info("bar_x16_documents_start") and has_alife_info("bar_heli_scene_professor_die") then
+		return true
+	end
+	if not has_alife_info("bar_x16_documents_start") then
+		if has_alife_info("bar_rescue_research_done") and  has_alife_info("yan_ecolog_outfit_given") then
+			return true
+		else
+			return false
+		end
+		return true
+	end
+	return false
+end
+
+function yan_professor_task_x16_precond (first_speaker, second_speaker)
+	if has_alife_info("bar_rescue_research_fail") or has_alife_info("bar_heli_scene_professor_die") then
+		return true
+	end
+	return false
+end

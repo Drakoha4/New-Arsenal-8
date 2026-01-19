@@ -1,0 +1,108 @@
+-----------------------------------------------------------------------
+-- Модуль учета, респавна аномалий и спавна артов на месте удаленных аномалий после выброса
+-- Унаследован от ogsm_anomaly авторы DEXXX, Offbar
+-- Dusty79, KamikaZze (c) OGS Evolution Team
+-- KRodin (с) 2016: Выкинул всё лишнее, оптимизировал скрипт.
+-- Используется некоторый код Dsh мода.
+-- version 3.0 (23/11/2016)
+-----------------------------------------------------------------------
+
+function attach(sm)
+	sm:subscribe({signal = "on_anomaly_spawn", fun = this.on_anomaly_spawn})
+	sm:subscribe({signal = "on_anomaly_net_destroy", fun = this.on_anomaly_net_destroy})
+end
+
+local not_anomal_zones = { --Секции объектов, которые созданы на классах аномалий, но не являются аномалиями. Они не добавляются в anom_list и не удаляются после выброса.
+	--Туман
+	["zone_fog"] = true,
+	["zone_fog_ground"] = true,
+	["zone_fog_move"] = true,
+	["zone_fog_cigarette"] = true,
+	["zone_fog_indoor"] = true,
+	--Огонь
+	["zone_campfire_grill"] = true,
+	["zone_flame"] = true,
+	["zone_flame_small"] = true,
+	--Мины
+	["zone_mine_field"] = true,
+	--Аномальная зона в саркофаге
+	["zone_monolith"] = true,
+	--Какая-то аномалия в Припяти
+	["zone_no_gravity"] = true,
+	["handmade_zone_no_gravity"] = true,
+}
+
+local anom_list = {} --В этой таблице находятся только онлайновые аномалии.
+
+function on_anomaly_spawn(obj)
+	if is_not_anomaly(alife():object(obj:id())) then return end --НЕ аномалии не учитываем. Они сюда и не должны попадать, но на всякий случай.
+	anom_list[obj:id()] = { pos = obj:position(), clsid = obj:clsid(), radius = obj:get_shape_radius(), section = obj:section() }
+end
+
+function on_anomaly_net_destroy(obj)
+	anom_list[obj:id()] = nil
+end
+
+--Функция предназначена для определения ближайшей к точке аномалии
+function get_nearest_anomaly_by_point(position)
+	local dist, mindist, anomid = 0, 20, nil
+
+	for id, anom in pairs(anom_list) do
+		dist = position:distance_to(anom.pos) - anom.radius
+		if dist < mindist then
+			mindist = dist --Минимальное расстояние до аномалии
+			anomid = id
+		end
+	end
+
+	if anomid then
+		local anom_desc = anom_list[anomid]
+		return true, anomid, anom_desc.pos, anom_desc.clsid, mindist, anom_desc.radius, anom_desc.section
+	else
+		return false
+	end
+end
+
+function get_all_nearest_anomalies_by_point_in_radius(position, rads)
+	local anom_out = {}
+	for id, anom in pairs(anom_list) do
+		local dist = position:distance_to(anom.pos) - anom.radius
+		if dist < rads then
+			anom_out[id] = {
+				pos = anom.pos,
+				clsid = anom.clsid,
+				dist = dist, --Расстояние до аномалии
+				radius = anom.radius,
+				sect = anom.section
+			}
+		end
+	end
+
+	return anom_out
+end
+
+function is_not_anomaly(sobj)
+	return not_anomal_zones[sobj:section_name()]
+end
+
+function spawn_anomaly( section, pos, lv, gv, shape )
+	local sobj = alife():create( section, pos, lv, gv )
+	ASSERT( sobj, "Can't generate_anomaly [%s], [%s], [%s], [%s]", section or "nil", pos or "nil", lv or "nil", gv or "nil")
+    local pk = get_netpk( sobj, 1 )
+    ASSERT( ( pk and pk:isOk() ), "can't read netpacket of %s", sobj:name() )
+    local data = pk:get()
+    if shape.shtype == 0 then
+      data.shapes:addSphere(
+        shape.radius, vector():set( unpack( shape.center ) )
+      )
+    else
+      data.shapes:addBox(
+        vector():set( unpack( shape.v1 ) ),
+        vector():set( unpack( shape.v2 ) ),
+        vector():set( unpack( shape.v3 ) ),
+        vector():set( unpack( shape.offset ) )
+      )
+    end
+    pk:set( data )
+	return sobj
+end

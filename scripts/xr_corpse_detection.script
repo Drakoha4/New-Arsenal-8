@@ -1,0 +1,1097 @@
+----------------------------------------------------------------------------------------------------------------------
+--'	Схема обыска трупов и собирания предметов
+--' AI Additions
+--'	Rulix aka Bak
+--'	26.05.2016
+----------------------------------------------------------------------------------------------------------------------
+
+local cd_ini = ini_file([[misc\rx\rx_corpse_detection.ltx]])
+ASSERT(cd_ini:section_exist("default"),"no cd_ini")
+
+local excluded_npcs = rx_utils.collect_sections(cd_ini,{"excluded_npcs"})
+local excluded_communities = rx_utils.parse_list(cd_ini,"main","excluded_communities",true)
+local forbidden_items = rx_utils.collect_sections(cd_ini,{"forbidden_items"})
+local forbidden_corpses = rx_utils.collect_sections(cd_ini,{"forbidden_corpses"})
+local knife_req = rx_utils.read_from_ini(cd_ini,'main',"knife_req_to_loot_monster",false,0)
+local take_quest_items = rx_utils.read_from_ini(cd_ini,'main',"take_quest_items",false,0)
+local min_weapon_condition = rx_utils.read_from_ini(cd_ini,'main',"min_weapon_condition",0.2)
+local check_prd = rx_utils.read_from_ini(cd_ini,'main',"check_period",5000,3)
+local check_prd_active = 2700
+
+local visible_mod	= 1.2
+local cost_factor = 1				-- Множитель цены предмета при расчете приоритета
+local distance_factor = 1.8			-- Влияние расстояния на приоритет собирания
+local memory_factor = 0.1			-- Влияние memory_time на приоритет собирания
+local max_dist_from_node = 11		-- Максимальное расстояние лута до аи сетки (квадрат)
+
+local item_clsids = {	-- список clsid собираемых предметов
+
+--	[clsid.equ_exo] = true,
+--	[clsid.equ_military] = true,
+--	[clsid.equ_scientific] = true,
+	[clsid.equ_stalker_s] = true,
+
+	[clsid.device_detector_simple] = true,
+	[clsid.device_pda] = true,
+--	[clsid.device_torch] = true,
+--	[clsid.device_torch_s] = true,
+
+	[clsid.obj_antirad] = true,
+	[clsid.obj_attachable] = true,
+	[clsid.obj_bandage] = true,
+	[clsid.obj_food] = true,
+	[clsid.obj_medkit] = true,
+
+--	[clsid.obj_bolt] = true,
+	[clsid.obj_bottle] = true,
+	[clsid.obj_document] = true,
+--	[clsid.obj_explosive] = true,
+
+	[clsid.wpn_ammo] = true,
+	[clsid.wpn_ammo_m209] = true,
+	[clsid.wpn_ammo_og7b] = true,
+	[clsid.wpn_ammo_vog25] = true,
+
+	[clsid.wpn_ak74_s] = true,
+	[clsid.wpn_vintorez_s] = true,
+	[clsid.wpn_lr300_s] = true,
+	[clsid.wpn_hpsa_s] = true,
+	[clsid.wpn_pm_s] = true,
+	[clsid.wpn_shotgun_s] = true,
+	[clsid.wpn_bm16_s] = true,
+	[clsid.wpn_svd_s] = true,
+	[clsid.wpn_svu_s] = true,
+	[clsid.wpn_rpg7_s] = true,
+	[clsid.wpn_val_s] = true,
+	[clsid.wpn_walther_s] = true,
+	[clsid.wpn_usp45_s] = true,
+	[clsid.wpn_groza_s] = true,
+	[clsid.wpn_knife_s] = true,
+--	[clsid.wpn_rg6_s] = true,
+
+	[clsid.wpn_binocular_s] = true,
+	[clsid.wpn_grenade_f1] = true,
+	[clsid.wpn_grenade_rgd5] = true,
+	[clsid.wpn_grenade_rpg7] = true,
+	[clsid.wpn_grenade_launcher] = true,
+	[clsid.wpn_scope_s] = true,
+	[clsid.wpn_silencer] = true,
+
+	[clsid.artefact] = true,
+	[clsid.artefact_s] = true,
+}
+
+local artefact_clsids = {
+	[clsid.artefact] = true,
+	[clsid.artefact_s] = true,
+}
+
+local monster_parts_cut_bones_by_section = {
+    ["chimera_normal"] = "bip01_l_finger0",
+}
+
+local monster_parts_cut_bones_by_class = {
+	[clsid.bloodsucker_s] = "bip01_head",
+	[clsid.boar_s] = "bip01_l_foot",
+	[clsid.burer_s] = "left_hand", -- "bip01_r_hand"
+	[clsid.cat_s] = "bip01_tail1",
+	[clsid.chimera_s] = "hand_l", -- "bip01_l_finger0"
+	[clsid.controller_s] = "bip01_r_hand",
+	[clsid.dog_s] = "bip01_tail1",
+	[clsid.flesh_s] = "bip01_head",
+	[clsid.fracture_s] = "bip01_l_hand",
+	[clsid.gigant_s] = "rightforearm", -- "bip01_r_forearm"
+	[clsid.poltergeist_s] = "bip01_head",
+	[clsid.pseudodog_s] = "bip01_tail1",
+	[clsid.psy_dog_s] = "bip01_tail1",
+	[clsid.snork_s] = "rightfoot",
+	[clsid.tushkano_s] = "bip01_neck",
+	[clsid.zombie_s] = "bip01_l_hand",
+}
+
+local function get_bone_name(target)
+    return monster_parts_cut_bones_by_section[target:section()] or monster_parts_cut_bones_by_class[target:clsid()] or "bip01_spine1"
+end
+
+local useful_items = {}
+for c,_ in pairs(rx_utils.collect_sections(cd_ini,{"useful_items"})) do
+	useful_items[clsid[c]] = true
+end
+
+local function sq(n)
+	return n and n*n
+end
+
+local profile_default = {
+    keep_actor_haul = cd_ini:r_bool("default","keep_actor_haul") or nil,
+    loot_items = cd_ini:r_bool("default","loot_items") or nil,
+    loot_stalker = cd_ini:r_bool("default","loot_stalker") or nil,
+    loot_mutant = cd_ini:r_bool("default","loot_mutant") or nil,
+
+    leisurely = cd_ini:r_bool("default","leisurely") or nil,
+    gather_items_enabled = cd_ini:r_bool("default","gather_items_enabled") or nil,
+    take_artefacts = cd_ini:r_bool("default","take_artefacts") or nil,
+    take_best_weapons_only = cd_ini:r_bool("default","take_best_weapons_only") or nil,
+    take_useful_items_only = cd_ini:r_bool("default","take_useful_items_only") or nil,
+
+    walk_dist = cd_ini:r_float("default","walk_dist"),
+    min_loot_distance = sq(cd_ini:r_float("default","min_loot_distance")),
+    max_loot_distance = sq(cd_ini:r_float("default","max_loot_distance")),
+    min_loot_value = cd_ini:r_s32("default","min_loot_value"),
+    max_loot_value = cd_ini:r_s32("default","max_loot_value"),
+}
+
+local profile_story = {
+    keep_actor_haul = rx_utils.read_from_ini(cd_ini,"story","keep_actor_haul",nil,0),
+    loot_items = rx_utils.read_from_ini(cd_ini,"story","loot_items",nil,0),
+    loot_stalker = rx_utils.read_from_ini(cd_ini,"story","loot_stalker",nil,0),
+    loot_mutant = rx_utils.read_from_ini(cd_ini,"story","loot_mutant",nil,0),
+
+    leisurely = rx_utils.read_from_ini(cd_ini,"story","leisurely",nil,0),
+    gather_items_enabled = rx_utils.read_from_ini(cd_ini,"story","gather_items_enabled",nil,0),
+    take_artefacts = rx_utils.read_from_ini(cd_ini,"story","take_artefacts",nil,0),
+    take_best_weapons_only = rx_utils.read_from_ini(cd_ini,"story","take_best_weapons_only",nil,0),
+    take_useful_items_only = rx_utils.read_from_ini(cd_ini,"story","take_useful_items_only",nil,0),
+
+    walk_dist = rx_utils.read_from_ini(cd_ini,"story","walk_dist"),
+    min_loot_distance = sq(rx_utils.read_from_ini(cd_ini,"story","min_loot_distance")),
+    max_loot_distance = sq(rx_utils.read_from_ini(cd_ini,"story","max_loot_distance")),
+    min_loot_value = rx_utils.read_from_ini(cd_ini,"story","min_loot_value"),
+    max_loot_value = rx_utils.read_from_ini(cd_ini,"story","max_loot_value"),
+}
+
+setmetatable(profile_story,{__index = profile_default})
+
+local selected = {}
+local restricted = {}
+local PR,min_loot_distance
+local weapon_manager,best_weapon_prm,best_knife_prm
+
+local function sort_loot(l1,l2)
+	if l1.dist < min_loot_distance or l2.dist < min_loot_distance then
+		return l1.dist < l2.dist
+	end
+	return l1.rating > l2.rating
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- EVALUATORS
+----------------------------------------------------------------------------------------------------------------------
+class "evaluator_corpse" (property_evaluator)
+function evaluator_corpse:__init(name, storage, npc) super (nil, name)
+	storage.dtimer = 0
+	storage.obj_stor = {}
+	self.rtimer = time_global()+math.random(4000,6000)
+	self.corpse_rating_memory = {}
+	self.a = storage
+end
+function evaluator_corpse:evaluate()
+	local npc,tg = self.object,time_global()
+	if self.rtimer > tg then
+		return false
+	end
+
+	if npc:best_enemy() or self.a.corpse_detection_enabled == false or xr_wounded.is_wounded(npc) or db.storage[npc:id()].danger.exist then
+		self.a.active = nil
+		self.rtimer = tg+6000
+		return false
+	end
+
+    if
+        xrs_battle_ai.cooldown[ npc:id() ]
+        and xrs_battle_ai.cooldown[ npc:id() ] > time_global()
+    then
+		self.a.active = nil
+		self.rtimer = tg+xrs_battle_ai.cooldown[ npc:id() ]
+
+        return false                 -- ещё не успокоились после боя
+    end
+
+	local npc_id = npc:id()
+	if self.a.dtimer > tg or self.a.anim_started then
+		if self.a.active then
+			local chur = selected[self.a.target_id]
+			if chur == nil or chur == npc_id then
+				return true
+			end
+			self.a.active = nil
+		end
+		return false
+	end
+	self.a.dtimer = tg+(self.a.active and check_prd_active or math.random(check_prd,check_prd+1500))
+
+	if not npc:alive() then
+		self.rtimer = math.huge
+		return false
+	end
+
+	local loot,rating,id,cls_id,item,wanted_ammo
+	-- Будем искать оружие лучше имеющегося
+	-- Если нет оружия - искать любое
+	-- Если нет патронов - искать патроны к имеющемуся оружию
+	-- Если нужен нож - найдём и его
+	weapon_manager = rx_wmgr and rx_wmgr.wm_modes.enabled and rx_wmgr.get_wm(npc)
+	if weapon_manager and weapon_manager.disabled then
+		weapon_manager = nil
+	end
+	best_weapon_prm,best_knife_prm = get_best_weapon_prm(npc)
+	if best_weapon_prm == -1 then
+		wanted_ammo = {}
+		for i=0,npc:object_count()-1 do
+			item = npc:object(i)
+			if rx_utils.item_is_fa(item) then
+				local amt = rx_wmgr and rx_wmgr.read_wpn_params(item:section()).amt or rx_utils.parse_list(nil,item:section(),"ammo_class")
+				for _,as in ipairs(amt) do
+					wanted_ammo[as] = true
+				end
+			end
+		end
+	end
+
+	-- начало поиска
+	local npc_pos = npc:position()
+	local loot_table,obj_stor = {},self.a.obj_stor
+	PR = self.a.pr
+	min_loot_distance = PR.min_loot_distance
+	local dist_length,rating_length = PR.max_loot_distance-min_loot_distance,PR.max_loot_value-PR.min_loot_value
+	if dist_length == 0 then
+		printf("eva[%s]:max_loot_distance == min_loot_distance == %s",npc:character_name(),min_loot_distance^0.5)
+		dist_length = 1
+	end
+	local dist_ratio = min_loot_distance/dist_length
+	local can_loot_mutant = PR.loot_mutant and (not knife_req or npc:item_in_slot(0))
+	for v in npc:memory_visible_objects() do
+		loot = v:object()
+		if loot and not loot:alive() then
+			id = loot:id()
+			if (selected[id] == nil or selected[id] == npc_id) and obj_stor[id] ~= false and not (restricted[id] and (restricted[id] == 'anomaly' or PR.keep_actor_haul or npc:relation(db.actor) == game_object.enemy)) then
+				cls_id = loot:clsid()
+				if (PR.loot_stalker and IsStalker(nil,cls_id) or can_loot_mutant and IsMonster(nil,cls_id)) and not forbidden_corpses[loot:name()] then
+					local pos = loot:center()
+					local dist = npc_pos:distance_to_sqr(pos)
+					if dist < PR.max_loot_distance or (v.level_time == tg and dist < PR.max_loot_distance*visible_mod) or self.a.target_id == id then
+						rating = 0
+						if obj_stor[id] ~= loot:object_count() then
+							for i=0,loot:object_count()-1 do
+								item = loot:object(i)
+								if lootable(item) then
+									rating = rating+item:cost()*cost_factor
+									if wanted_ammo and wanted_ammo[item:section()] then
+										rating = rating+20000*cost_factor
+									end
+									if rating > 6000 and rating > PR.min_loot_value then
+										rating = rating+loot:character_rank()*10
+										break
+									end
+								end
+							end
+							if rating > 0 then
+								self.corpse_rating_memory[id] = rating
+								obj_stor[id] = loot:object_count()
+							else
+								self.corpse_rating_memory[id] = nil
+								obj_stor[id] = false
+								npc:enable_memory_object(loot,false)
+							end
+						else
+							rating = self.corpse_rating_memory[id]
+						end
+						if rating > 0 and (dist < min_loot_distance or rating >= PR.min_loot_value and (rating > (dist/dist_length-dist_ratio)*rating_length+PR.min_loot_value or self.a.target_id == id)) then
+							local vertex = loot:level_vertex_id()
+							if npc:accessible(vertex) and level.vertex_position(vertex):distance_to_sqr(pos) <= max_dist_from_node then
+								rating = self.a.target_id == id and rating or rating-dist*distance_factor+(v.level_time-tg)*memory_factor
+								table.insert(loot_table, {dist = dist,rating = rating,id = id,vertex = vertex,pos = pos,corpse = true})
+							end
+						end
+					end
+				elseif item_clsids[cls_id] and PR.loot_items and lootable(loot,cls_id) then
+					local pos = loot:position()
+					local dist = npc_pos:distance_to_sqr(pos)
+					if dist < PR.max_loot_distance or (v.level_time == tg and dist < PR.max_loot_distance*visible_mod) or self.a.target_id == id then
+						rating = loot:cost()*loot:condition()*cost_factor
+						if wanted_ammo and wanted_ammo[loot:section()] then
+							rating = rating+20000*cost_factor
+						end
+						if IsWeapon(loot,cls_id) then
+							if best_weapon_prm == -1 then
+								rating = rating+15000*cost_factor
+							elseif PR.take_best_weapons_only then
+								rating = rating*3
+							elseif cls_id == clsid.wpn_knife_s and best_knife_prm and (best_knife_prm == -1 or best_knife_prm < rx_utils.read_from_ini(nil,loot:section(),"hit_power",1)*(loot:condition()+0.6)) then
+								rating = rating+1000
+							elseif rx_utils.item_is_fa(nil,cls_id) and best_weapon_prm < (weapon_manager and weapon_manager:get_weapon_prior(loot) or rx_utils.get_wpn_type(loot:section()) or 0) then
+								rating = rating*3
+							end
+						end
+						if dist < min_loot_distance or rating >= PR.min_loot_value and (rating > (dist/dist_length-dist_ratio)*rating_length+PR.min_loot_value or self.a.target_id == id) then
+							local vertex = loot:level_vertex_id()
+							if npc:accessible(vertex) and level.vertex_position(vertex):distance_to_sqr(pos) <= max_dist_from_node then
+								rating = self.a.target_id == id and rating or rating-dist*distance_factor+(v.level_time-tg)*memory_factor
+								table.insert(loot_table, {dist = dist,rating = rating,id = id,vertex = vertex,pos = pos})
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	weapon_manager = nil
+
+	if table.getn(loot_table) > 0 then
+		table.sort(loot_table,sort_loot)
+		self.a.active = true
+		self.a.target_id = loot_table[1].id
+		self.a.target_vertex = loot_table[1].vertex
+		self.a.is_corpse = loot_table[1].corpse
+		return true
+	end
+
+	if npc:best_item() and (PR.gather_items_enabled or best_weapon_prm == -1) then
+		local item = npc:best_item()
+		local item_id = item:id()
+		if (selected[item_id] == nil or selected[item_id] == npc_id)
+		and not (item:parent() or is_quest_item(item) or (restricted[item_id] and (restricted[item_id] == 'anomaly' or PR.keep_actor_haul or npc:relation(db.actor) == game_object.enemy)))
+		and npc:accessible(item:level_vertex_id()) and level.vertex_position(item:level_vertex_id()):distance_to_sqr(item:position()) <= max_dist_from_node then
+			self.a.active = true
+			self.a.target_id = item_id
+			self.a.target_vertex = item:level_vertex_id()
+			self.a.is_corpse = nil
+			return true
+		end
+	end
+
+	self.a.active = nil
+	if not self.a.anim_started then
+		self.rtimer = self.a.dtimer
+	end
+	return false
+end
+
+
+----------------------------------------------------------------------------------------------------------------------
+--Actions
+----------------------------------------------------------------------------------------------------------------------
+class "action_search_corpse" (action_base)
+function action_search_corpse:__init (npc_name,action_name,storage) super (nil,action_name)
+	self.a = storage
+end
+function action_search_corpse:hit_callback(amount,dir,who)
+	if who and self.a.target_id then
+		if rx_utils.is_actor(who) then
+			restricted[self.a.target_id] = 'actor'
+		elseif rx_utils.is_anomaly(who) then
+			restricted[self.a.target_id] = 'anomaly'
+		end
+	end
+end
+function action_search_corpse:initialize()
+	action_base.initialize(self)
+	local npc = self.object
+	npc:set_desired_position()
+	npc:set_desired_direction()
+	npc:set_path_type(game_object.level_path)
+	npc:set_dest_level_vertex_id(self.a.target_vertex)
+	npc:set_mental_state(anim.free)
+	npc:set_body_state(move.standing)
+	if rx_wmgr then
+		rx_wmgr.get_wm(npc):disable(math.huge)
+	end
+	rx_ai.subscribe_for_events(npc,self)
+	self.timer = time_global()+(self.a.pr.leisurely and 90000 or 50000)
+	self.id = self.a.target_id
+	selected[self.id] = npc:id()
+end
+function action_search_corpse:execute()
+	action_base.execute(self)
+	local npc = self.object
+
+	if self.id ~= self.a.target_id then
+		if self.a.target_id == nil then
+			self:update_animation()
+			return
+		end
+		selected[self.id] = nil
+		self.id = self.a.target_id
+		selected[self.id] = npc:id()
+		self.a.anim_started = nil
+		self.timer = time_global()+(self.a.pr.leisurely and 90000 or 50000)
+		self.last_vertex_id = nil
+	end
+
+	local target = self.id and level.object_by_id(self.id)
+	if not target then
+		self.a.active = nil
+--		restricted[self.id] = 'anomaly'
+		return
+	end
+
+	local is_mutant = self.a.is_corpse and IsMonster(target)
+	local npc_pos = npc:position()
+	local dist = npc_pos:distance_to(is_mutant and target:bone_position(get_bone_name(target)) or target:center())
+
+	if self.timer < time_global() then
+		if dist > 3 then
+			npc:enable_memory_object(target,false)
+			self.a.obj_stor[self.id] = false
+		elseif self.a.is_corpse then
+			get_all_from_corpse(npc,self)
+		else
+			grab_item(npc,self)
+		end
+		if self.a.anim_started then
+			self.a.target_id = nil
+		else
+			self.a.active = nil
+			self.a.dtimer = 0
+		end
+		return
+	end
+
+	-- ништяк кто-то подобрал!
+	if not self.a.is_corpse and target:parent() then
+		if target:parent():id() == npc:id() then
+			if not self.a.anim_started then
+				self.a.active = nil
+				self.a.dtimer = 0	-- найти новую цель
+				return
+			end
+		elseif dist < 15 or npc:see(target:parent()) then
+			self:anim_callback()
+			return
+		end
+	end
+
+	local target_pos = target:position()
+	-- если цель вдруг сместилась от своего вертекса
+	if target_pos:distance_to_sqr(level.vertex_position(self.a.target_vertex)) > max_dist_from_node then
+		if self.a.is_corpse then
+			self.a.active = nil
+			self.a.dtimer = time_global()+7000	-- обождать
+			if db.actor and db.actor:position():distance_to(target_pos) < 2 then	-- ГГ тянет труп, ну его
+				npc:enable_memory_object(target,false)
+				self.a.obj_stor[self.id] = false
+			end
+		else
+			local new_lvid = target:level_vertex_id()
+			if new_lvid ~= self.a.target_vertex and npc:accessible(new_lvid) and target_pos:distance_to_sqr(level.vertex_position(new_lvid)) < max_dist_from_node then
+				self.a.target_vertex = new_lvid
+			else
+				self.a.active = nil
+			end
+		end
+		return
+	end
+
+	if dist <= (self.a.is_corpse and 0.9 or 0.75) or npc:level_vertex_id() == self.a.target_vertex then
+		local look_pos = self.a.is_corpse and target:bone_position(get_bone_name(target)) or target:center()
+		npc:set_sight(look.direction,vector():sub(look_pos,npc:bone_position(self.torso_look==true and "bip01_neck" or "bip01_spine")),self.torso_look==true)
+		if self.a.anim_started then
+			if self.a.do_chik and self.a.do_chik < time_global() then
+				self.a.do_chik = nil
+                if self.a.is_corpse then
+				    chik_chik(npc,target)
+                end
+			end
+			self:update_animation()
+			return
+		end
+		self.torso_look = nil
+		if self.a.is_corpse then
+			if target:object_count() < (is_mutant and 1 or 2) then	-- оппа! игрок уже обобрал
+				self:set_animation("search_corpse_high")
+			elseif is_mutant then
+				self.timer = time_global()+9000
+				self.torso_look = true
+				local knife = npc:item_in_slot(0)
+				if knife then
+					self:set_animation("loot_monster_knife")
+				else
+					self:set_animation("loot_monster")
+				end
+			else
+				self.timer = time_global()+3700
+				if can_play_loot_sound(npc,target) then
+					rx_sound.set_sound_play(npc:id(),"corpse_loot_begin")
+				end
+				if look_pos.y > npc_pos.y+0.4 then
+					self:set_animation("search_corpse_high")
+				else
+					self:set_animation("search_corpse")
+				end
+			end
+		else
+			self.timer = time_global()+5000
+			if look_pos.y > npc_pos.y+0.3 then
+				self.torso_look = true
+				self:set_animation("grab_item_high")
+			else
+				self:set_animation("grab_item")
+			end
+		end
+		return
+	end
+
+	-- во время анимации кто-то пихнул
+	if self.a.anim_started then
+		if dist > 1.2 then
+			if self.a.is_corpse then
+				get_all_from_corpse(npc,self)
+			else
+				grab_item(npc,self)
+			end
+			self:anim_callback()
+		else
+			self:update_animation()
+		end
+		return
+	end
+
+	-- MOVEMENT PART
+	if dist > 2.5 then
+		npc:set_mental_state(anim.free)
+		npc:set_body_state(move.standing)
+	end
+	npc:movement_enabled(true)
+	npc:set_sight(look.path_dir,nil)
+
+	if dist < self.a.pr.walk_dist then
+		npc:set_movement_type(move.walk)
+		if self.a.is_corpse and is_mutant and npc:item_in_slot(0) then
+			npc:set_item(object.idle,npc:item_in_slot(0))
+		elseif self.a.is_corpse and npc:best_danger() then
+			npc:set_item(object.idle,npc:active_item())
+		elseif state_mgr_weapon.strappable_weapon(npc:active_item()) then
+			npc:set_item(object.strap,npc:active_item())
+		else
+			npc:set_item(object.idle,npc:active_item())
+		end
+	else
+		npc:set_movement_type(self.a.pr.leisurely and move.walk or move.run)
+		-- reload weapon
+		local nr = true
+		if rx_reload and not self.reload and dist > self.a.pr.walk_dist+5 then
+			local wpn = rx_reload.get_weapon_to_reload(npc,true,true)
+			if wpn then
+				if wpn:get_ammo_in_magazine() > 0 then
+					wpn:unload_magazine()
+				end
+				npc:set_item(object.aim1,wpn)
+				self.reload = true
+				nr = false
+			end
+		end
+		--
+		if nr and (npc:best_danger() or npc:weapon_unstrapped() and npc:active_item()) then
+			npc:set_item(object.idle,npc:active_item() or npc:best_weapon())
+		end
+	end
+
+	-- фикс застревания на месте (что-то мешает пройти)
+	local lvid = npc:level_vertex_id()
+	if lvid == self.last_vertex_id then
+		if self.last_vertex_time + (npc:movement_type() == move.stand and 1500 or 6000) < time_global() then
+			if dist > 3 then
+				if npc:movement_type() ~= move.stand then
+					npc:enable_memory_object(target,false)
+					self.a.obj_stor[self.id] = false
+				end
+			elseif self.a.is_corpse then
+				get_all_from_corpse(npc,self)
+			else
+				grab_item(npc,self)
+			end
+			self.a.active = nil
+			self.a.dtimer = time_global()+math.random(7000)
+			return
+		end
+	else
+		self.last_vertex_id = lvid
+		self.last_vertex_time = time_global()
+	end
+	npc:set_dest_level_vertex_id(self.a.target_vertex)
+end
+function action_search_corpse:finalize()
+	action_base.finalize(self)
+	local npc = self.object
+	selected[self.id] = nil
+	self.a.active = nil
+	self.a.anim_started = nil
+	self.id = nil
+	self.reload = nil
+	self.torso_look = nil
+	self.last_vertex_id = nil
+	if not npc:alive() then
+		return
+	end
+	self.a.target_id = nil
+--	npc:set_movement_type(move.walk)
+	npc:movement_enabled(true)
+	npc:clear_animations()
+	npc:set_dest_level_vertex_id(npc:level_vertex_id())
+	npc:set_sight(look.danger,npc:direction(),0)	-- удовлетворить стейт менеджер
+	npc:set_body_state(move.standing)
+	if rx_wmgr then
+		rx_wmgr.get_wm(npc):disable(time_global()+3000)
+	end
+	rx_ai.unsubscribe_from_events(npc:id(),self)
+end
+function action_search_corpse:set_animation(anim)
+	local npc = self.object
+	self.a.anim_started = anim
+	self.anim_num = 0
+	self.turn_time = time_global()+3000
+	npc:clear_animations()
+	npc:set_movement_type(move.stand)
+	npc:movement_enabled(false)
+	if anim == "grab_item" and npc:body_state() == move.crouch then
+		self.turn_time = 0
+		self:update_animation()
+	end
+end
+function action_search_corpse:update_animation()
+	if not self.a.anim_started then
+		return
+	end
+	local npc = self.object
+	local animat = animations[self.a.anim_started]
+	-- WEAPON
+	if animat.weapon then
+		local actit = npc:active_item()
+		if animat.weapon == "none" and actit then
+			npc:set_item(object.idle,nil)
+			return
+		elseif animat.weapon == "strapped" and actit and not npc:weapon_strapped() then
+			if state_mgr_weapon.strappable_weapon(actit) then
+				npc:set_item(object.strap,actit)
+			else
+				npc:set_item(object.idle,nil)
+			end
+			return
+		elseif animat.weapon == "knife" and npc:item_in_slot(0) then
+			local knife = npc:item_in_slot(0)
+			if not (actit and actit:id() == knife:id()) then
+				npc:set_item(object.idle,knife)
+				return
+			end
+		end
+	end
+	-- TURN
+	if npc:is_body_turning() and not npc:movement_enabled() then
+		if self.turn_time > time_global() then
+			return
+		end
+	end
+	npc:movement_enabled(true)
+	-- BODY STATE
+	if animat.bodystate and npc:body_state() ~= animat.bodystate then
+		npc:set_body_state(animat.bodystate)
+		if animat.bodystate == move.crouch then
+			npc:set_mental_state(anim.danger)
+		end
+		return
+	end
+	-- ANIMATIONS
+	if self.anim_num == 0 then
+		animat = animat[get_anim_slot(npc)] or animat[0]
+		for i,a in ipairs(animat.a) do
+			rx_utils.add_anim(npc,a,true)
+		end
+		self.anim_num = table.getn(animat.a)
+		return
+	end
+	-- FUNCTIONS
+	local acnt = npc:animation_count()
+	if self.anim_num > acnt then
+		animat = anim[get_anim_slot(npc)] or animat[0]
+		local func = animat.f[table.getn(animat.a)-acnt]
+		if func then
+			func(npc,self)
+		end
+		if acnt == 0 then
+			self:anim_callback()
+		end
+		self.anim_num = acnt
+	end
+end
+function action_search_corpse:anim_callback()
+	self.a.anim_started = nil
+	self.a.active = nil
+	self.a.dtimer = 0
+	self.object:clear_animations()
+end
+
+function grab_item(npc,act)
+	local item = act.a.target_id and level.object_by_id(act.a.target_id)
+	act.a.target_id = nil
+	if not item or item:parent() then
+		return
+	end
+	item:transfer_item(item,npc)
+end
+
+function get_all_from_corpse(npc,act)
+	local corpse_npc_id = act.a.target_id
+	if not corpse_npc_id then
+		return
+	end
+	act.a.target_id = nil
+	local corpse_npc = level.object_by_id(corpse_npc_id)
+	if not corpse_npc then
+		return
+	end
+	PR = act.a.pr
+	local items_value = 0
+	local play_snd
+	if IsStalker(corpse_npc) then
+		play_snd = can_play_loot_sound(npc,corpse_npc)
+		-- best weapon
+		weapon_manager = rx_wmgr and rx_wmgr.wm_modes.enabled and rx_wmgr.get_wm(npc)
+		if weapon_manager and weapon_manager.disabled then
+			weapon_manager = nil
+		end
+		best_weapon_prm,best_knife_prm = get_best_weapon_prm(npc)
+	end
+	for i=0,corpse_npc:object_count()-1 do
+		local item = corpse_npc:object(i)
+		local cls_id = item:clsid()
+		if lootable(item,cls_id) then
+			if play_snd and items_value < 100 then
+				if IsWeapon(item,cls_id) and item:condition() > min_weapon_condition+0.1 then
+					if PR.take_best_weapons_only then
+						items_value = items_value+(cls_id == clsid.wpn_knife_s and 50 or 80)
+					elseif cls_id == clsid.wpn_knife_s and best_knife_prm and (best_knife_prm == -1 or best_knife_prm < rx_utils.read_from_ini(nil,item:section(),"hit_power",1)*(item:condition()+0.6)) then
+						items_value = items_value+50
+					elseif rx_utils.item_is_fa(nil,cls_id) and best_weapon_prm < (weapon_manager and weapon_manager:get_weapon_prior(item) or rx_utils.get_wpn_type(item:section()) or 0) then
+						items_value = items_value+80
+					end
+				end
+				items_value = items_value+item:cost()*item:condition()/30
+			end
+			corpse_npc:transfer_item(item,npc)
+		end
+	end
+	weapon_manager = nil
+
+	local gyenge = corpse_npc:money()
+	if gyenge and gyenge > 0 then
+		npc:give_money(math.random(100,500))
+		corpse_npc:give_money(-gyenge)
+	end
+
+	if items_value >= 100 then
+		rx_sound.set_sound_play(npc:id(),"corpse_loot_good")
+	elseif items_value > 5 and math.random(items_value) < 40 then
+		rx_sound.set_sound_play(npc:id(),"corpse_loot_bad")
+	end
+	npc:enable_memory_object(corpse_npc,false)
+	act.a.obj_stor[corpse_npc_id] = false
+end
+
+function chik(npc,act)
+	act.a.do_chik = time_global()+300
+end
+
+function chik_chik(npc,target)
+    --log1("target:clsid() " .. target:clsid() .. " name: " .. target:name());
+	local bone = get_bone_name(target)
+	local pos = target:bone_position(bone)
+	local knife = npc:item_in_slot(0)
+	pos.y = pos.y+0.05
+	local hi = hit()
+	hi:bone(bone)
+	hi.type = hit.wound
+	hi.power = 1
+	hi.impulse = 30
+	hi.draftsman = npc
+	hi.direction = knife and vector():sub(pos,npc:bone_position("bip01_neck")) or vector():sub(npc:bone_position("bip01_neck"),pos)
+	local snd = rx_knife and rx_knife.get_knife_params(knife).sound or rx_sound.dihud_sound(knife and knife:section() or "wpn_knife","snd_shoot")
+	snd:play(target,pos,0,1.2)
+	particles_object([[hit_fx\hit_flesh_01]]):play_at_pos(pos)
+	target:hit(hi)
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- BINDER
+----------------------------------------------------------------------------------------------------------------------
+-- Будем подменять движковую схему gather_items
+
+evid_corpse_exist = stalker_ids.property_items
+actid_corpse_exist = stalker_ids.action_gather_items
+
+--rx_ai.no_talk_actions[actid_corpse_exist] = true
+--rx_ai.death_disable_evas[evid_corpse_exist] = false
+
+function add_to_binder(npc, char_ini, scheme, section, st)
+	local manager = npc:motivation_action_manager()
+
+	-- Evaluators
+	if excluded_communities[npc:character_community()] 
+	    or excluded_npcs[npc:name()] 
+	    or excluded_npcs[npc:profile_name()] 
+	    or not npc:alive() 
+	then
+		manager:remove_evaluator(stalker_ids.property_items)
+		manager:add_evaluator (stalker_ids.property_items,property_evaluator_const(false))	-- движковую схему тоже выключить ?
+		return
+	end
+
+	manager:remove_evaluator(stalker_ids.property_items)
+	manager:add_evaluator(stalker_ids.property_items,evaluator_corpse("corpse_exist", st))
+
+	-- Actions
+	local action = action_search_corpse (npc:name(),"action_search_corpse", st)
+	action:add_precondition		(world_property(stalker_ids.property_alive, true))
+	action:add_precondition		(world_property(stalker_ids.property_enemy,	false))
+	action:add_precondition		(world_property(stalker_ids.property_danger,false))
+	action:add_precondition		(world_property(stalker_ids.property_anomaly,false))
+	action:add_precondition		(world_property(xr_evaluators_id.sidor_wounded_base,false))
+	action:add_precondition		(world_property(xr_evaluators_id.state_mgr+3,true))	--!!
+	if xr_help_wounded then
+		action:add_precondition (world_property(xr_help_wounded.evid_wounded_exist,false))
+	end
+	if rx_gl then
+		action:add_precondition (world_property(rx_gl.evid_gl_reload,		false))
+	end
+	if rx_bandage then
+		action:add_precondition (world_property(rx_bandage.evid_bandage,	false))
+	end
+	if xrs_grenade then
+		action:add_precondition(world_property(xrs_grenade.prop_fire, false))
+	end
+	action:add_precondition		(world_property(stalker_ids.property_items,	true))
+	action:add_effect (world_property(stalker_ids.property_items, 			false))
+
+	manager:remove_action(stalker_ids.action_gather_items)
+	manager:add_action (stalker_ids.action_gather_items, action)
+
+--	action = manager:action (xr_actions_id.alife)
+--	action:add_precondition		(world_property(stalker_ids.property_items,		false))
+
+	action = manager:action (xr_actions_id.state_mgr + 2)
+	action:add_precondition		(world_property(stalker_ids.property_items,		false))
+
+	action = manager:action (xr_actions_id.stohe_meet_base + 1)
+	action:add_precondition		(world_property(stalker_ids.property_items,		false))
+end
+
+function set_corpse_detection(npc, ini, scheme, section)
+	local st = xr_logic.assign_storage_and_bind(npc, ini, scheme, section)
+end
+
+function reset_corpse_detection(npc, scheme, st, section)
+	if section and st.ini:line_exist(section,"corpse_detection_enabled") then
+		st.corpse_detection.corpse_detection_enabled = st.ini:r_bool(section,"corpse_detection_enabled")
+	else
+		st.corpse_detection.corpse_detection_enabled = rx_utils.read_from_ini(st.ini,st.section_logic,"corpse_detection_enabled",true,0)
+	end
+	st.corpse_detection.pr = read_profile(npc, scheme, st, section)
+end
+
+function is_under_corpse_detection(npc)
+	local mgr = npc:motivation_action_manager()
+	return mgr:initialized() and mgr:current_action_id() == actid_corpse_exist
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- HELPERS
+----------------------------------------------------------------------------------------------------------------------
+
+function is_quest_item(obj)
+	local sec = obj:section()
+	if forbidden_items[sec] ~= nil then
+		return forbidden_items[sec]
+	end
+	if take_quest_items == true then
+		return false
+	end
+	forbidden_items[sec] = jr_protected_items.quest_section[sec] == true
+	return forbidden_items[sec]
+end
+
+function can_play_loot_sound(npc,target)
+	return npc:relation(target) == game_object.enemy or time_global() - target:death_time() > 70000
+end
+
+function get_best_weapon_prm(npc)
+	local weapon_prm,knife_prm
+	if weapon_manager and weapon_manager.get_weapon_prior then
+		local wpn = weapon_manager.weapon_id and level.object_by_id(weapon_manager.weapon_id)
+		weapon_prm = wpn and weapon_manager:get_weapon_prior(wpn) or -1
+	else
+		local wpn = npc:best_weapon()
+		weapon_prm = wpn and rx_utils.item_is_fa(wpn) and rx_utils.get_wpn_type(wpn:section()) or -1
+	end
+	if rx_knife then
+		local knife = npc:item_in_slot(0)
+		knife_prm = knife and rx_utils.read_from_ini(nil,knife:section(),"hit_power",1)*(knife:condition()+0.6) or -1
+	end
+	return weapon_prm,knife_prm
+end
+
+function lootable(item,cls_id)
+	if is_quest_item(item) then
+		return false
+	end
+	cls_id = cls_id or item:clsid()
+	if IsWeapon(item,cls_id) then
+		if item:condition() < min_weapon_condition then
+			return false
+		elseif PR.take_best_weapons_only then
+			return cls_id == clsid.wpn_knife_s and best_knife_prm and (best_knife_prm == -1 or best_knife_prm < rx_utils.read_from_ini(nil,item:section(),"hit_power",1)*(item:condition()+0.6))
+			or rx_utils.item_is_fa(nil,cls_id) and best_weapon_prm < (weapon_manager and weapon_manager:get_weapon_prior(item) or rx_utils.get_wpn_type(item:section()) or 0)
+		else
+			return true
+		end
+	elseif artefact_clsids[cls_id] then
+		return PR.take_artefacts
+	elseif not PR.take_useful_items_only or useful_items[cls_id] then
+		return true
+	end
+	return false
+end
+
+function get_anim_slot(npc)
+	local wpn = npc:active_item()
+	if wpn and npc:weapon_unstrapped() then
+		return wpn:animation_slot()
+	end
+	return 0
+end
+
+function near_anomaly(id,pos)
+	return false
+end
+
+function read_profile(npc, scheme, stor, section)
+	local pr = {}
+	-- 1 если профиль задан в логике
+	if section and stor.ini:line_exist(section,"corpse_detection_profile") then
+		table.insert(pr,stor.ini:r_string(section,"corpse_detection_profile"))
+	elseif stor.ini:line_exist(stor.section_logic,"corpse_detection_profile") then
+		table.insert(pr,stor.ini:r_string(stor.section_logic,"corpse_detection_profile"))
+	end
+	-- 2 если есть профиль имени
+	table.insert(pr,npc:profile_name())
+	-- 3 активной схемы
+	if scheme then
+		table.insert(pr,scheme)
+	end
+	-- 4 группировки
+	table.insert(pr,npc:character_community())
+	--
+	pr = rx_utils.collect_sections(cd_ini,pr,true)
+	local cnt = rx_utils.count_table(pr)
+	if cnt > 0 then
+		pr.leisurely = pr.leisurely ~= nil and (pr.leisurely == "true" or pr.leisurely == "on") or nil
+		pr.keep_actor_haul = pr.keep_actor_haul ~= nil and (pr.keep_actor_haul == "true" or pr.keep_actor_haul == "on") or nil
+		pr.loot_items = pr.loot_items ~= nil and (pr.loot_items == "true" or pr.loot_items == "on") or nil
+		pr.loot_stalker = pr.loot_stalker ~= nil and (pr.loot_stalker == "true" or pr.loot_stalker == "on") or nil
+		pr.loot_mutant = pr.loot_mutant ~= nil and (pr.loot_mutant == "true" or pr.loot_mutant == "on") or nil
+		pr.gather_items_enabled = pr.gather_items_enabled ~= nil and (pr.gather_items_enabled == "true" or pr.gather_items_enabled == "on") or nil
+		pr.take_artefacts = pr.take_artefacts ~= nil and (pr.take_artefacts == "true" or pr.take_artefacts == "on") or nil
+		pr.take_best_weapons_only = pr.take_best_weapons_only ~= nil and (pr.take_best_weapons_only == "true" or pr.take_best_weapons_only == "on") or nil
+		pr.take_useful_items_only = pr.take_useful_items_only ~= nil and (pr.take_useful_items_only == "true" or pr.take_useful_items_only == "on") or nil
+		pr.min_loot_distance = sq(pr.min_loot_distance)
+		pr.max_loot_distance = sq(pr.max_loot_distance)
+	-- 5 default
+		setmetatable(pr,{__index = profile_default})
+	-- 6 story
+		if rx_utils.is_story_object(npc) then
+			for k,v in pairs(profile_story) do
+				if pr[k] ~= v then
+					if string.find(k,"loot_distance") then
+						pr[k] = math.min(pr[k],v)
+					elseif string.find(k,"loot_value") then
+						pr[k] = math.max(pr[k],v)
+					elseif pr[k] == profile_default[k] then
+						pr[k] = v
+					end
+				end
+			end
+		end
+	else
+		if rx_utils.is_story_object(npc) then
+			pr = profile_story
+		else
+			pr = profile_default
+		end
+	end
+	return pr
+end
+
+----------------------------------------------------------------------------------------------------------------------
+function npc_death(npc,who)
+	local whodid = rx_utils.is_actor(who) and 'actor' or rx_utils.is_anomaly(who) and 'anomaly'
+	if not whodid then
+		return
+	end
+	local npc_id = npc:id()
+	-- запретить лут убитого
+	local weapon = npc:active_item()
+	if weapon then
+		restricted[weapon:id()] = whodid
+	end
+	restricted[npc_id] = whodid
+	-- при убийстве лутающего НПС, запретить его цель
+	local cd = db.storage[npc_id].corpse_detection
+	if cd and cd.target_id then
+		restricted[cd.target_id] = whodid
+	end
+end
+
+function actor_item_take(item)
+	restricted[item:id()] = nil
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- ANIMATIONS
+----------------------------------------------------------------------------------------------------------------------
+
+animations = {
+	search_corpse = {	[0]	= {	"cr_torso_0_check_corps_0"},
+						[1]	= {	"cr_torso_1_check_corps_0"},
+						[2]	= {	"cr_torso_2_check_corps_0"},
+						[3]	= {	"cr_torso_3_check_corps_0"},
+						[4]	= {	"cr_torso_4_check_corps_0"},
+						[8]	= {	"cr_torso_8_check_corps_0"},
+						[9]	= {	"cr_torso_9_check_corps_0"},
+						[10]= {	"cr_torso_10_check_corps_0"},
+						bodystate = move.crouch,
+					},
+
+	search_corpse_high = {	[0]	= {	"poisk_0_idle_0"},--no
+							[1]	= {	"poisk_1_idle_2"},--pistol
+							[2]	= {	"poisk_2_idle_2"},--ak
+							[3]	= {	"poisk_1_idle_2"},--bm16
+							[4]	= {	"poisk_4_idle_0"},--rpg
+							[8]	= {	"poisk_8_idle_2"},--groza
+							[9]	= {	"poisk_9_idle_2"},--shotgun
+							[10]= {	"poisk_1_idle_2"},--rg6
+							bodystate = move.standing,
+						},
+
+	loot_monster = { [0] = {"d_0_idle_0",chik,"cr_all_7_attack_2",get_all_from_corpse}, bodystate = move.crouch, weapon = "strapped"},
+
+	loot_monster_knife = { [0] = {"d_0_idle_2",chik,"cr_all_5_attack_1",chik,"cr_all_5_attack_1","cr_all_7_attack_2",get_all_from_corpse}, bodystate = move.crouch, weapon = "knife"},
+
+	grab_item = { [0] = {"cr_raciya_0_hide_1",grab_item,"cr_raciya_0_draw_0"}, bodystate = move.crouch},
+
+	grab_item_high = { [0] = {"cr_all_7_attack_2",grab_item}, bodystate = move.crouch, weapon = "strapped"},
+
+}
+
+for k1,v1 in pairs(animations) do
+	for k2,v2 in pairs(v1) do
+		if type(v2) == "table" then
+			local at,ft = {},{}
+			for _,v3 in ipairs(v2) do
+				if type(v3) == "string" then
+					table.insert(at,v3)
+				elseif type(v3) == "function" then
+					ft[table.getn(at)] = v3
+				end
+			end
+			v1[k2] = {a = at,f = ft}
+		end
+	end
+end

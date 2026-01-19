@@ -1,0 +1,316 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_before_first_update", fun = this.on_first_update })
+  sm:subscribe({ signal = "on_before_spawn", fun = this.on_spawn })
+end
+
+local processed_info = {}
+
+function on_first_update()
+  local fixes = {
+    this.fix_first_spawn,
+    this.fix_actor_reputation,
+    this.fix_aem_restrictors,
+    this.fix_aem_restrictors2,
+    this.fix_wpn_addon_scope_dummy,
+    this.fix_remove_old_lc,
+    this.fix_remove_all_zone_no_gravity,
+    this.fix_del_buggy_objects,
+    this.fix_sim_stalker_fraer,
+    this.fix_bloodsucker_red_forest,
+    this.fix_gener_to_warlab_level_changer,
+    this.fix_exit_to_marsh_from_swamp,
+    this.fix_deadcity_to_yantar,
+    this.fix_water_supply,
+  }
+  local version = jr_xvars.get_value( "jr_fixes.version", 0 )
+  log2(
+    "[%s]: current version = %s, number of fixes = %s",
+    script_name(), version, table.getn( fixes )
+  )
+  if version < table.getn( fixes ) then
+    for i = version + 1, table.getn( fixes ) do
+      fixes[ i ]( version )
+    end
+    jr_xvars.set_value( "jr_fixes.version", table.getn( fixes ) )
+  end
+  local fixes_on_info = {
+--    [ "vitamin_reyd_zadan_done" ] = {
+--      this.free_warlab_svobodovzu,
+--    },
+  }
+  for k, v in pairs( fixes_on_info ) do
+    if db.actor:has_info( k ) and not processed_info[ k ] then
+      log2( "[%s]: found fixes for '%s', applying...", script_name(), k )
+      for _, f in ipairs( v ) do
+        f()
+        processed_info[ k ] = true
+        local processed = jr_xvars.get_value( "jr_fixes.processed_info", {} )
+        table.insert( processed, k )
+        jr_xvars.set_value(
+          "jr_fixes.processed_info", processed )
+      end
+    end
+  end
+end
+
+
+function on_spawn()
+  local processed = jr_xvars.get_value_safe( "jr_fixes.processed_info" ) or {}
+  for _, k in ipairs( processed ) do
+    processed_info[ k ] = true
+  end
+end
+
+function fix_first_spawn(ver)
+    local fixed_count = 0
+    for id, obj in alife():objects() do
+		if id > 0 and obj then
+            if (obj.parent_id and obj.parent_id == 65535) then -- no parent
+			    local section_name = obj:section_name()
+			    local class_id = get_clsid(obj)
+
+                if class_id == clsid.artefact_s
+                    or class_id == clsid.equ_stalker_s
+
+                    or class_id == clsid.obj_medkit
+                    or class_id == clsid.obj_bandage
+                    or class_id == clsid.obj_antirad
+                    or class_id == clsid.obj_food
+                    or class_id == clsid.obj_bottle
+
+                    or IsAmmo(obj, class_id)
+                    or IsWeapon(obj, class_id)
+
+                    or jr_protected_items.quest_section[section_name]
+                then
+                    obj:used_ai_locations( false )
+                    fixed_count = fixed_count + 1
+                end
+            end
+		end
+	end
+    if (fixed_count > 0) then
+        log2( "[%s]: fixed used_ai_locations for '%d' objects!", script_name(), fixed_count )
+    end
+end
+
+function fix_actor_reputation()
+    local current = db.actor:character_reputation()
+    if current > 50000 or current < -500000 then
+        log2( "[%s]: fix_actor_reputation: set reputation to excellent+!", script_name())
+        db.actor:change_character_reputation(10000)
+    end
+end
+
+function fix_aem_restrictors()
+    local actor = db.actor
+
+	local to_release = {}
+	for id, obj in alife():objects() do
+		if obj and (obj:section_name()=="aem_sound" or obj:section_name()=="aem_timer") then
+			table.insert(to_release, id)
+		end
+	end
+
+    local deleted = false
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    alife():release(sobj)
+            deleted = true
+    	end
+	end
+
+	local m_level_vertex_id=40308
+	local m_game_vertex_id=1180
+
+    if deleted then
+        log2( "[%s]: fix_aem_restrictors: respawn aes restrictors!", script_name())
+        alife():create("aem_sound", vector():set(150.14, -14.16, 74.03), m_level_vertex_id, m_game_vertex_id)
+        alife():create("aem_timer", vector():set(150.14, -14.16, 74.03), m_level_vertex_id, m_game_vertex_id)
+    end
+end
+
+function fix_aem_restrictors2()
+    fix_aem_restrictors() -- to respawn second time
+end
+
+function fix_wpn_addon_scope_dummy()
+    local fixed_count = 0
+	local to_release = {}
+    for id, obj in alife():objects() do
+		if id > 0 and obj then
+            if obj:section_name() == "wpn_addon_scope_dummy" then
+                table.insert(to_release, id)
+            end
+		end
+	end
+
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    alife():release(sobj)
+		    fixed_count = fixed_count + 1
+    	end
+	end
+
+    if (fixed_count > 0) then
+        log2( "[%s]: removed wpn_addon_scope_dummy '%d' objects!", script_name(), fixed_count )
+    else
+        log2( "[%s]: no wpn_addon_scope_dummy objects was found.", script_name() )
+    end
+end
+
+function fix_remove_old_lc()
+	local obj = alife():story_object(8657)
+	if obj then
+        log2( "[%s]: fix_remove_old_lc removed old lc!", script_name() )
+		alife():release(obj)
+	end
+end
+
+function fix_remove_all_zone_no_gravity()
+    -- section_name = zone_no_gravity
+
+	local names = {
+        "df_anomzone_20",
+        "df_anomzone_21",
+        "pri_zone_no_gravity",
+        "promz_zone_no_gravity_38",
+        "forest_no_gravity_les1",
+	}
+
+	for _, n in ipairs( names ) do
+		local sobj = alife():object( n )
+		if sobj then
+			log3( "~~[%s]: fix_remove_all_zone_no_gravity found [%s], removing...", script_name(), sobj:name() )
+			alife():release(sobj, true)
+		end
+	end
+
+end
+
+function fix_del_buggy_objects()
+    -- section_name = zone_no_gravity
+
+	local names = {
+	    ----Рестрикторы постоянных звуков стрельбы в Припяти----
+		"pri_ambient_battle_sound_zone_0000",
+		"pri_ambient_battle_sound_zone_0001",
+		"pri_ambient_battle_sound_zone_0002",
+		"pri_ambient_battle_sound_zone_0003",
+		-----Рестрикторы постоянных звуков стрельбы на ЧАЭС-----
+		"aes_space_restrictor_sound_battle_0000",
+		"aes_space_restrictor_sound_battle_0001",
+
+		"mbox_generator", --какая-то хрень на кордоне. Видать, что-то тестовое, не доделанное
+--		"agr_nii_sr_building", --Этот рестриктор по сути ничего не делает.
+	}
+
+	for _, n in ipairs( names ) do
+		local sobj = alife():object( n )
+		if sobj then
+			log3( "~~[%s]: fix_del_buggy_objects found [%s], removing...", script_name(), sobj:name() )
+			alife():release(sobj, true)
+		end
+	end
+
+end
+
+function fix_sim_stalker_fraer()
+    local sobj = alife():object( "sim_stalker_fraer" )
+    if sobj then
+      log2( "~~[%s]: found %s, assign story_id", script_name(), sobj:name() )
+      alife():assign_story_id( sobj.id, story_ids.sim_stalker_fraer )
+    end
+end
+
+function fix_bloodsucker_red_forest()
+    local sobj = alife():object( "red_bloodsucker_strong_0002" )
+    if sobj then
+      log2( "~~[%s]: found %s, set smart_terrain = none", script_name(), sobj:name() )
+      dsh.set_none_smart_terrain( sobj )
+      se_smart_terrain.unregister_npc( sobj )
+    end
+end
+
+function fix_gener_to_warlab_level_changer()
+    local sobj = alife():object("gener_to_warlab_level_changer")
+    if sobj then
+        log2( "~~[%s]: found %s, set y position to lower", script_name(), sobj:name() )
+        local position = vector():set( 171.376678466797, 25.0007445526123, -499.361083984375 )
+        alife():teleport_object(sobj.id, position, sobj.m_level_vertex_id, sobj.m_game_vertex_id)
+    end
+end
+
+function fix_exit_to_marsh_from_swamp()
+    local sobj = alife():object("exit_to_marsh_from_swamp")
+    if sobj then
+        log2( "~~[%s]: found %s, increase radius", script_name(), sobj:name() )
+
+        local pk = get_netpk( sobj, 1 )
+        ASSERT( ( pk and pk:isOk() ), "can't read netpacket of %s", sobj:name() )
+        local data   = pk:get()
+        local shapes = data.shapes:getTable()
+        if data.shapes:count() == 1 then
+          local shape1 = data.shapes:get( 1 )
+            log2(
+              "[%s]: fix radius of %s: %s",
+              script_name(), sobj:name(), shape1.radius
+            )
+            shape1.radius = 3.5
+            pk:set( data )
+        end
+    end
+end
+
+function fix_deadcity_to_yantar()
+    local sobj = alife():object("deadcity_to_yantar")
+    if sobj then
+        log2( "~~[%s]: found %s, increase size", script_name(), sobj:name() )
+
+        local pk = get_netpk( sobj, 1 )
+        ASSERT( ( pk and pk:isOk() ), "can't read netpacket of %s", sobj:name() )
+        local data   = pk:get()
+        local shapes = data.shapes:getTable()
+        if data.shapes:count() == 1 then
+            log2(
+              "[%s]: readd shape for %s",
+              script_name(), sobj:name()
+            )
+            data.shapes:remove( 1 )
+            data.shapes:addBox(
+
+            --shape_0:axis_x = 10,0,0
+            --shape_0:axis_y = 0,2,0
+            --shape_0:axis_z = 0,0,3
+
+              vector():set( 10, 0, 0 ),
+              vector():set(  0, 6, 0 ),
+              vector():set(  0, 0, 5 ),
+              vector():set(  0, 0, 0 )
+            )
+            pk:set( data )
+        end
+    end
+end
+
+function fix_water_supply(ver)
+    if ver == 0 then return end
+
+	local spawn_items = {
+	        "voda",
+	        }
+
+	for i = 1,5 do
+    	local k,v = 0,0
+    	for k,v in pairs(spawn_items) do
+    		alife():create(v,
+    			db.actor:position(),
+    			db.actor:level_vertex_id(),
+    			db.actor:game_vertex_id(),
+    			db.actor:id())
+    	end
+    end
+    db.actor.thirst = 1
+end

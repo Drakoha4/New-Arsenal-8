@@ -1,0 +1,326 @@
+local community_list = { 
+    "stalker", 
+    "dolg", 
+    "freedom", 
+    "bandit", 
+    "military", 
+    "zombied", 
+    "ecolog", 
+    "killer", 
+    "monolith", 
+    "arena_enemy", 
+    "stranger", 
+    "trader", 
+    "wermacht" 
+}
+
+--' Ключем является группировка персонажа. Значением является таблица, содержашая имена секций предметов.
+local item_by_community = {}
+
+--' Множители и минимаксы для выпадения вещей в зависимости от уровня
+local mul_by_level = {}
+local count_by_level = {}
+
+--' Предметы, относящиеся к патронам. Их надо спаунить другим методом.
+local ammo_sections = {}
+
+local death_ini = ini_file("misc\\death_generic.ltx")
+
+function init_drop_settings()
+
+	for k,v in pairs(community_list) do
+        --' Необходимо заполнить таблицу
+    	item_by_community[v] = {}
+    	if death_ini:section_exist(v) then
+    		local n = death_ini:line_count(v)
+    		local id, value = "", ""
+    		for i=0,n-1 do
+      			result, id, value = death_ini:r_line(v,i,"","")
+      			item_by_community[v][id] = 1000*tonumber(value)
+    		end
+    	end
+    end
+
+  	--' Множители и минимаксы для выпадения вещей в зависимости от уровня
+    local level_name = level.name()
+
+  	if not death_ini:section_exist(level_name) then
+		level_name = "default"
+  	end
+
+    local n = death_ini:line_count(level_name)
+  	local id, value = "", ""
+  	for i=0, n-1 do
+		result, id, value = death_ini:r_line(level_name,i,"","")
+    	mul_by_level[id] = tonumber(value)
+  	end
+
+    local item_count_section = "item_count_" .. level.get_game_difficulty()
+    local n = death_ini:line_count(item_count_section)
+  	for i=0, n-1 do
+		result, id, value = death_ini:r_line(item_count_section,i,"","")
+    	--' Нужно распарсить value в два значения
+    	local t = parse_nums(value)
+		if t[1] == nil then
+        	abort("Error on [death_ini] declaration. Section [%s], line [%s]", item_count_section, tostring(id))
+    	end
+    	local min = t[1]
+    	local max = t[2]
+    	if max == nil then
+        	max = min
+    	end
+
+    	if mul_by_level[id] == nil then
+        	mul_by_level[id] = 0
+    	end
+
+    	min = tonumber(min) * mul_by_level[id]
+    	max = tonumber(max) * mul_by_level[id]
+
+    	count_by_level[id] = {min = min, max = max}
+ 	end
+
+  	--' Предметы, относящиеся к патронам. Их надо спаунить другим методом.
+    local n = death_ini:line_count("ammo_sections")
+  	local id, value = "", ""
+  	for i=0,n-1 do
+    	result, id, value = death_ini:r_line("ammo_sections",i,"","")
+       	ammo_sections[id] = true
+  	end
+end
+
+
+class "drop_manager"
+function drop_manager:__init(npc)
+	self.npc = npc
+end
+function drop_manager:create_release_item()
+	--' Спрашиваем у серверного объекта генерились ли предметы
+	local se_obj = alife():object(self.npc:id())
+  	if se_obj.death_droped == true then
+  	    return
+  	end
+  	se_obj.death_droped = true
+
+    local can_have_ammo = {}
+
+	--' Запускаем итератор на удаление предметов
+	self.npc:iterate_inventory(function (npc, item)
+        if item:is_weapon() and not item:is_knife() then
+            local t = get_ammo_for_weapon( item )
+            if t.ammo then
+                for k, _ in pairs( t.ammo ) do
+                    can_have_ammo[ k ] = true
+                end
+            end
+            if
+                t.grenade
+                and item:is_weapon_gl()
+                and (
+                  sztalker_weapon.get_grenade_launcher_status( item ) == 1
+                  or (
+                    sztalker_weapon.get_grenade_launcher_status( item ) == 2
+                    and sztalker_weapon.get_grenade_launcher_flag( item )
+                  )
+              )
+            then
+                for k, _ in pairs( t.grenade ) do
+                    can_have_ammo[ k ] = true
+                end
+            end
+        end
+        
+        keep_item(npc, item)
+    end
+	, self.npc)
+
+	--' Проверка на отсутствие спауна лута
+	local ini = self.npc:spawn_ini()
+
+	if ini and ini:section_exist("dont_spawn_loot") then
+    	return
+	end
+
+	--' Доспавниваем необходимое количество итемов:
+	--' Необходимо составить список объектов которые могут быть заспавнены для персонажа
+	local spawn_items = item_by_community[self.npc:character_community()]
+	if not spawn_items then
+		return
+	end
+
+	for k,v in pairs(spawn_items) do
+    	--' По каждому объекту необходимо получить зависимости
+    	if can_have_ammo[ k ] or not ammo_sections[ k ] then
+    		--' По каждому объекту необходимо получить количество
+    		local number = math.ceil(math.random(count_by_level[k].min, count_by_level[k].max))
+    		--' Необходимо заспавнить нужное количество.
+    		create_items(self.npc, k, number, v)
+    	end
+	end
+end
+
+--' Функция вызывается для каждого предмета
+function keep_item(npc, item)
+	if item==nil or alife():object(item:id())==nil then return end
+
+	local section = item:section()
+
+	if section == "bolt" then
+    	return false
+	end
+
+	if jr_protected_items.quest_section[section] then
+    	return true
+	end
+
+	local wcond = 100
+
+	if npc:character_community() == "zombied" then
+		wcond = math.random (20, 50)
+	elseif npc:character_community() == "bandit" then
+		wcond = math.random (30, 60)
+	elseif npc:character_community() == "stalker" or npc:character_community() == "ecolog" then
+		wcond = math.random (40, 70)
+	elseif npc:character_community() == "freedom" or npc:character_community() == "military" then
+		wcond = math.random (50, 80)
+	elseif  npc:character_community() == "monolith" or npc:character_community() == "wermacht" then
+		wcond = math.random (60, 90)
+	elseif  npc:character_community() == "killer" or npc:character_community() == "dolg" or npc:character_community() == "stranger" then
+		wcond = math.random (70, 100)
+	else
+		wcond = math.random (90, 100)
+	end
+
+	local item_id = item:id()
+
+	local item_in_slot = npc:item_in_slot(0)
+    if item_in_slot and item_in_slot:id() == item_id then
+        -- для оружия ближнего боя wcond - вероятность выпадения
+
+        if math.random(100) < 25 or npc:name() == "rostok_stalker" then
+            return true
+        end
+	end
+
+	local item_in_slot = npc:item_in_slot(1)
+    if item_in_slot and item_in_slot:id() == item_id then
+        --  item:unload_magazine()
+    	--' Тут надо уменьшить кондишн оружия
+		item:set_condition(wcond/100)
+
+        return true
+	end
+
+	item_in_slot = npc:item_in_slot(2)
+	if item_in_slot and item_in_slot:id() == item_id then
+		--  item:unload_magazine()
+		--' Тут надо уменьшить кондишн оружия
+		item:set_condition(wcond/100)
+
+    	return true
+	end
+
+	item_in_slot = npc:item_in_slot(4)
+	if item_in_slot and item_in_slot:id() == item_id then
+		--  item:unload_magazine()
+		--' Тут надо уменьшить кондишн оружия
+		item:set_condition(wcond/100)
+
+    	return true
+	end
+
+    local active_item = npc:active_item()
+    if
+        active_item and item:id() == active_item:id()
+    then
+        npc:move_to_ruck( item )
+    end
+
+    alife():release(alife():object(item:id()))
+end
+
+function set_weapon_drop_condition(npc, item)
+--	local condition  = (math.random(15)+75)/100
+--	printf("condition [%s]", tostring(condition))
+--	item:set_condition(condition)
+
+	local wcond = 100
+
+	if npc == nil then
+		wcond  = (math.random(15)+75)/100
+		item:set_condition(wcond)
+--		log1("death manager: weapon dropped by nobody, condition: ".. wcond)
+		return
+	end
+
+	if npc:character_community() == "zombied" then
+		wcond = math.random (20, 50)
+	elseif npc:character_community() == "bandit" then
+		wcond = math.random (30, 60)
+	elseif npc:character_community() == "stalker" or npc:character_community() == "ecolog" then
+		wcond = math.random (40, 70)
+	elseif npc:character_community() == "freedom" or npc:character_community() == "military" then
+		wcond = math.random (50, 80)
+	elseif  npc:character_community() == "monolith" or npc:character_community() == "wermacht" then
+		wcond = math.random (60, 90)
+	elseif  npc:character_community() == "killer" or npc:character_community() == "dolg" or npc:character_community() == "stranger" then
+		wcond = math.random (70, 100)
+	else
+		wcond = math.random (90, 100)
+	end
+
+--	log1("death manager: weapon dropped by "..npc:name() ", condition: ".. wcond)
+	item:set_condition(wcond/100)
+end
+
+--' Функция спавнит необходимое число предметов
+function create_items(npc, section, number, rnd)
+	--'printf("create %s of %s", tostring(number), tostring(section))
+    	if ammo_sections[section] == true then
+        	if number > 0 then
+        	    create_ammo(section,
+            		npc:position(),
+            		npc:level_vertex_id(),
+            		npc:game_vertex_id(),
+            		npc:id(),
+                   	number)
+        	end
+    	else
+        	for i=1,number do
+      		--' Проверяем вероятность появить каждый объект в отдельности
+        	if math.random(1000) <=  rnd then
+				alife():create(section,
+            			npc:position(),
+            			npc:level_vertex_id(),
+            			npc:game_vertex_id(),
+            			npc:id())
+			end
+		end
+	end
+end
+
+local cached_wpn_info = {}
+
+function get_ammo_for_weapon( wpn )
+    local sect = wpn:section()
+    if not cached_wpn_info[ sect ] then
+        local t = {}
+        cached_wpn_info[ sect ] = t
+
+        local ammo_class = get_string( sect, "ammo_class"    )
+        if ammo_class then
+            t.ammo = {}
+            for _, k in ipairs( parse_names( ammo_class ) ) do
+                t.ammo[ k ] = true
+            end
+        end
+        local grenade_class = get_string( sect, "grenade_class" )
+        if grenade_class then
+            t.grenade = {}
+            for _, k in ipairs( parse_names( grenade_class ) ) do
+                t.grenade[ k ] = true
+            end
+        end
+    end
+    return cached_wpn_info[ sect ]
+end

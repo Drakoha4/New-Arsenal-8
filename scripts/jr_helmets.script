@@ -1,0 +1,99 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_item_to_slot",   fun = this.on_item_to_slot })
+  sm:subscribe({ signal = "on_actor_before_hit", fun = this.on_before_hit })
+end
+
+local immunities_keys = {
+    "burn_immunity",
+    "strike_immunity",
+    "shock_immunity",
+    "wound_immunity",
+    "radiation_immunity",
+    "telepatic_immunity",
+    "chemical_burn_immunity",
+    "explosion_immunity",
+    "fire_wound_immunity",
+}
+
+local our_hits = {
+  [ hit.explosion     ] = "explosion_immunity",
+  [ hit.fire_wound    ] = "fire_wound_immunity",
+  [ hit.strike        ] = "strike_immunity",
+  [ hit.wound         ] = "wound_immunity",
+  [ hit.burn          ] = "burn_immunity",
+  [ hit.chemical_burn ] = "chemical_burn_immunity",
+  [ hit.shock         ] = "shock_immunity",
+  [ hit.radiation     ] = "radiation_immunity",
+  [ hit.telepatic     ] = "telepatic_immunity",
+}
+
+local immunities   = {}
+function get_immunities( af )
+    local af_sect = af:section()
+    if not immunities[ af_sect ] then
+        immunities[ af_sect ] = {}
+        for _, v in pairs( immunities_keys ) do
+            local val = get_float( af_sect, v, 0 )
+            immunities[ af_sect ][ v ] = val
+        end
+    end
+    return immunities[ af_sect ]
+end
+
+function on_item_to_slot(obj, sobj)
+    -- check to prevent put on helmet and outfit with helmet
+    local outfit = db.actor:item_in_slot(6)
+    local helmet = db.actor:item_in_slot(10)
+
+    if
+        ( outfit and get_string( outfit:section(), "dynamic_hud_type" ) ~= nil )
+        and helmet
+    then
+        local s_item = false
+        if obj:id() == outfit:id() then
+            --log1("move helmet to ruck")
+            s_item = helmet
+        else
+            --log1("move outfit to ruck")
+            s_item = outfit
+        end
+        if s_item then
+            db.actor:move_to_ruck(s_item)
+            bind_stalker.refresh_slots = true -- need to force inv refresh
+        end
+    end
+end
+
+function on_before_hit( hit_data )
+    local amount     = hit_data.power
+    local hit_type   = hit_data.hit_type
+    local bone_index = hit_data.bone_id
+
+    if not (amount > 0 and db.actor:alive()) then
+        return
+    end
+
+    local outfit = db.actor:item_in_slot(6)
+    local helmet = db.actor:item_in_slot(10)
+
+    if (hit_type == hit.fire_wound) and bone_index and bone_index > 12 and bone_index < 18 -- попадание в голову
+    then
+        if not
+            ( outfit and get_string( outfit:section(), "dynamic_hud_type" ) ~= nil )
+            or not helmet
+        then
+            hit_data.power = amount * 1.5
+        elseif helmet then
+            local bone_protection = get_float( helmet:section(), "bones_protection", 0 )
+            hit_data.power = amount - bone_protection * helmet:condition()
+        end
+    end
+
+    if helmet then
+        local immunities = get_immunities( helmet )
+        local our_hit  = our_hits[ hit_type ]
+        local helmet_cond = helmet:condition()
+
+        helmet:set_condition( helmet_cond - immunities[our_hit] * amount )
+    end
+end

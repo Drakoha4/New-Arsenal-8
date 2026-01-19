@@ -1,0 +1,323 @@
+---------------------------------------------------------------------------------------------
+-- New Arsenal car manager (OGSE + LA hybrid)
+---------------------------------------------------------------------------------------------
+
+in_car = false
+current_car = nil
+
+function use_vehicle(car)
+
+	if not db.actor or not db.actor:alive() then return end
+
+	if not car then return end
+
+--	local pos = db.actor:position()
+--	local pos2 = car:position()
+--	local dist = pos2:distance_to(pos)
+--	local valid = dist <= 3.3 -- to allow access to car menu only when GG is near the car
+--	if not valid then return end
+
+	local car_id = car:id()
+	local maxw, name, icon = trunk_inv.get_car_data(car:section())
+	local has_trunk = maxw > 0
+	local trunk_capacity = maxw
+
+	local can_refuel = (db.actor:item_in_slot(4) ~= nil and db.actor:item_in_slot(4):section() == "explosive_mobiltank")
+	local can_repair = (db.actor:item_in_slot(4) ~= nil and db.actor:item_in_slot(4):section() == "repair_kit")
+	local wnd = sztalker_car.uiTrunkMenu(car, car_id, has_trunk, trunk_capacity, can_refuel, can_repair)
+	level.start_stop_menu(wnd, true)
+end
+
+function repair(car)
+	ASSERT(car, "repair: car is a nil reference")
+	local item = (db.actor:item_in_slot(4) ~= nil and db.actor:item_in_slot(4):section() == "repair_kit")
+	local snd_obj = xr_sound.get_safe_sound_object([[interface\inv_attach_addon]])
+
+	if car:get_car():GetfHealth() >= 1 then
+		sztalker_car.show_vehicle_info(game.translate_string("car_not_need_repair_text"))
+		return
+	end
+
+	if not item then
+		sztalker_car.show_vehicle_info(game.translate_string("car_no_repair_kit_text"))
+		return
+	end
+
+	if car:get_car():GetfHealth() < 1 then
+		car:get_car():SetfHealth(1)
+		snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+		sztalker_car.show_vehicle_info(game.translate_string("car_repaired_text"))
+	end
+end
+
+function refuel(car)
+	ASSERT(car, "refuel: car is a nil reference")
+	local can = (db.actor:item_in_slot(4) ~= nil and db.actor:item_in_slot(4):section() == "explosive_mobiltank")
+	local snd_obj = xr_sound.get_safe_sound_object([[inventory\inv_beer]])
+
+	if not can then
+		sztalker_car.show_vehicle_info(game.translate_string("car_no_fuel_text"))
+		return
+	end
+
+    car = 	car:get_car()
+
+	local fuel = car:GetFuel()
+	local fuel_tank = car:GetFuelTank()
+	if fuel_tank - fuel <= 10 then
+		sztalker_car.show_vehicle_info(game.translate_string("car_not_need_fuel_text"))
+		return
+	end
+
+	fuel = fuel + 10
+	if fuel > fuel_tank then
+		fuel = fuel_tank
+	end
+	car:SetFuel(fuel)
+	local kan = db.actor:item_in_slot(4)
+	if kan and kan:section() == "explosive_mobiltank" then
+		alife():release(alife():object(kan:id()))
+	end
+	snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+	sztalker_car.show_vehicle_info(game.translate_string("car_refueled_text"))
+end
+
+function get_actor_car()
+	local holder = db.actor:get_holder()
+	if holder and holder:is_car() then return holder end
+	return false
+end
+
+-- Сообщения о разных бедах и проблемах
+function show_vehicle_info(text_string)
+	if text_string then
+		local hud = get_hud()
+
+		hud:AddCustomStatic("Vehicle_info", true)
+
+		local message = hud:GetCustomStatic("Vehicle_info"):wnd()
+		message:SetText(text_string)
+	end
+end
+
+local max_width = false
+
+function update_car_fuel_level()
+	local car = get_actor_car()
+	local car_hud = get_hud()
+
+	if car and not in_car then
+		current_car = car
+		in_car = true
+
+		car_hud:AddCustomStatic("car_fuel_level", true)
+
+		local fuel_level = car_hud:GetCustomStatic("car_fuel_level")
+		local fuel_wnd = fuel_level:wnd()
+        max_width = fuel_wnd:GetWidth()
+
+	elseif not car and in_car then
+		current_car = nil
+        in_car = false
+
+        max_width = false
+
+		car_hud:RemoveCustomStatic("car_fuel_level")
+	end
+
+	if in_car then
+
+		local fuel_level = car_hud:GetCustomStatic("car_fuel_level")
+        if not fuel_level then -- if user change resolutin while in car
+    		fuel_level = car_hud:AddCustomStatic("car_fuel_level", true)
+            max_width = fuel_level:wnd():GetWidth()
+        end
+
+		local fuel_wnd = fuel_level:wnd()
+
+        if fuel_wnd and max_width then
+    		local current_fuel = (current_car:get_car():GetFuel() / current_car:get_car():GetFuelTank())
+    		local new_width = current_fuel * max_width
+    		fuel_wnd:SetWidth(new_width)
+        end
+	end
+end
+
+function attach_car(car)
+	if not car then
+		return
+	end
+
+	if car:name() == "hr_vehicle_tr13" and has_alife_info("predbannik_vehicle_quest_start") then
+		if not has_alife_info("predbannik_vehicle_quest_have") then
+			db.actor:give_info_portion("predbannik_vehicle_quest_have")
+		end
+	elseif car:name() == "mar_vehicle_tr13" and has_alife_info("escape_vehicle_quest_start") then
+		if not has_alife_info("escape_vehicle_quest_have") then
+			db.actor:give_info_portion("escape_vehicle_quest_have")
+		end
+	elseif car:name() == "generators_vehicle_uazbuhanka" and has_alife_info("red_forest_vehicle_quest_start") then
+		if not has_alife_info("red_forest_vehicle_quest_have") then
+			db.actor:give_info_portion("red_forest_vehicle_quest_have")
+		end
+	elseif car:name() == "aver_vehicle_tr13" and has_alife_info("lost_village_vehicle_quest_start") then
+		if not has_alife_info("lost_village_vehicle_quest_have") then
+			db.actor:give_info_portion("lost_village_vehicle_quest_have")
+		end
+	elseif car:name() == "dc_vehicle_zil131" and has_alife_info("yantar_vehicle_quest_start") then
+		if not has_alife_info("yantar_vehicle_quest_have") then
+			db.actor:give_info_portion("yantar_vehicle_quest_have")
+		end
+	elseif car:name() == "pred_vehicle_niva" and has_alife_info("agroprom_vehicle_quest_start") then
+		if not has_alife_info("agroprom_vehicle_quest_have") then
+			db.actor:give_info_portion("agroprom_vehicle_quest_have")
+		end
+	elseif car:name() == "jup_kamaz_mil" and has_alife_info("jupiter_vehicle_quest_start") then
+		if not has_alife_info("jupiter_vehicle_quest_have") then
+			db.actor:give_info_portion("jupiter_vehicle_quest_have")
+		end
+	end
+
+    local cat = false
+	for id, sobj in alife():objects() do
+		if sobj then
+			if sobj:section_name() == "cat_guard" and sobj:alive() then
+                cat = sobj
+			end
+		end
+	end
+
+    if cat then
+    	if level.map_has_object_spot(cat, "monster_part_location") then
+    		level.map_remove_object_spot(db.actor, "monster_part_location")
+    	end
+
+    	alife():release(cat)
+    	alife():create("cat_bag",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id())
+
+    	news_manager.send_tip(db.actor, "cat_in_bag", nil, "catbag", 2000)
+    end
+end
+
+function detach_car(car)
+end
+
+--/ ------------------------------------------------------------------------------------------------
+class "uiTrunkMenu" (CUIScriptWnd)
+--/ ------------------------------------------------------------------------------------------------
+function uiTrunkMenu:__init(car, car_id, has_trunk, capacity, can_refuel, can_repair) super()
+
+	self.car	= car
+	self.car_id     = car_id
+	self.has_trunk  = has_trunk
+	self.capacity   = capacity
+	self.can_repair = can_repair
+	self.can_refuel = can_refuel
+
+	self:InitControls()
+	self:InitCallBacks()
+end
+
+function uiTrunkMenu:__finalize()
+end
+
+function uiTrunkMenu:InitControls()
+	self:Init(0, 0, device().width, device().height)
+
+	local frame_width  = 135
+	local frame_height = 140
+	local frame_x = math.modf((1024 - frame_width)/2)
+	local frame_y = math.modf((768 - frame_height)/2)
+
+	local dlg = CUIFrameWindow()
+	dlg:SetAutoDelete(true)
+	dlg:SetWindowName("wnd_frame")
+	dlg:Init("ui_tablist_textbox", frame_x, frame_y, frame_width, frame_height)
+	--dlg:Init("ui_stroketextbox", frame_x, frame_y, frame_width, frame_height)
+	self:AttachChild(dlg)
+
+	dlg = CUI3tButton()
+	dlg:SetAutoDelete(true)
+	dlg:SetWindowName("btn_repair")
+	dlg:SetTextST("ui_st_repair")
+	dlg:Enable(self.can_repair)
+	dlg:Init("ui_button_ordinary", frame_x + 5, frame_y + 10, 117, 29)
+
+	self:AttachChild(dlg)
+
+	dlg = CUI3tButton()
+	dlg:SetAutoDelete(true)
+	dlg:SetWindowName("btn_trunk")
+	dlg:SetTextST("ui_st_open_trunk")
+	dlg:Enable(self.has_trunk)
+	dlg:Init("ui_button_ordinary", frame_x + 5, frame_y + 40, 117, 29)
+	self:AttachChild(dlg)
+
+	dlg = CUI3tButton()
+	dlg:SetAutoDelete(true)
+	dlg:SetWindowName("btn_refuel")
+	dlg:SetTextST("ui_st_refuel")
+	dlg:Enable(self.can_refuel)
+	dlg:Init("ui_button_ordinary", frame_x + 5, frame_y + 70, 117, 29)
+	self:AttachChild(dlg)
+
+	dlg = CUI3tButton()
+	dlg:SetAutoDelete(true)
+	dlg:SetWindowName("btn_cancel")
+	dlg:SetTextST("ui_inv_exit")
+	dlg:Init("ui_button_ordinary", frame_x + 5, frame_y + 100, 117, 29)
+	self:AttachChild(dlg)
+end
+
+function uiTrunkMenu:InitCallBacks()
+	self:AddCallback("btn_refuel", ui_events.BUTTON_CLICKED, self.OnBtnRefuel, self)
+	self:AddCallback("btn_repair", ui_events.BUTTON_CLICKED, self.OnBtnRepair, self)
+	self:AddCallback("btn_trunk",  ui_events.BUTTON_CLICKED, self.OnBtnTrunk, self)
+	self:AddCallback("btn_cancel", ui_events.BUTTON_CLICKED, self.OnCancel, self)
+end
+
+function uiTrunkMenu:OnBtnRefuel()
+	local curr_car = level.object_by_id(self.car_id)
+	if curr_car then
+		sztalker_car.refuel(curr_car)
+	end
+	self:GetButton("btn_refuel"):Enable(false)
+end
+
+function uiTrunkMenu:OnBtnRepair()
+	local curr_car = level.object_by_id(self.car_id)
+	if curr_car then
+		sztalker_car.repair(curr_car)
+	end
+	self:GetButton("btn_repair"):Enable(false)
+end
+
+function uiTrunkMenu:OnBtnTrunk()
+	self:OnQuit()
+	trunk_inv.open_trunk_dialog(self.car)
+end
+
+function uiTrunkMenu:OnCancel()
+	self:OnQuit()
+end
+
+function uiTrunkMenu:OnQuit()
+	self:GetHolder():start_stop_menu(self, true)
+    self:ClearCallbacks()
+end
+
+function uiTrunkMenu:OnKeyboard(dik, keyboard_action)
+	if CUIScriptWnd.OnKeyboard(self, dik, keyboard_action) then
+        return true
+    end
+
+	if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+		if dik == DIK_keys.DIK_ESCAPE or dik == bind_to_dik(key_bindings.kUSE) then
+			self:OnCancel()
+           	return true
+		end
+	end
+
+	return false
+end
+--/ ------------------------------------------------------------------------------------------------

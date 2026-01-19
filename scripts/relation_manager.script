@@ -1,0 +1,831 @@
+---------------------------------------------------------------------------------------------
+-- Relation Manager, partially based on script from OGSE
+---------------------------------------------------------------------------------------------
+
+
+function actor_has_20000(actor, npc)
+	return actor:money() >= 20000
+end
+
+function relocate_20000(trader, actor)
+	dialogs.relocate_money(actor, 20000, "out")
+end
+
+function actor_has_40000(actor, npc)
+	return actor:money() >= 40000
+end
+
+function relocate_40000(trader, actor)
+	dialogs.relocate_money(actor, 40000, "out")
+end
+
+function actor_has_60000(actor, npc)
+	return actor:money() >= 60000
+end
+
+function relocate_60000(trader, actor)
+	dialogs.relocate_money(actor, 60000, "out")
+end
+
+function actor_has_80000(actor, npc)
+	return actor:money() >= 80000
+end
+
+function relocate_80000(trader, actor)
+	dialogs.relocate_money(actor, 80000, "out")
+end
+
+function actor_has_100000(actor, npc)
+	return actor:money() >= 100000
+end
+
+function relocate_100000(trader, actor)
+	dialogs.relocate_money(actor, 100000, "out")
+end
+
+function actor_nomoney_20000(actor, npc)
+	return actor:money() < 20000
+end
+
+function actor_nomoney_40000(actor, npc)
+	return actor:money() < 40000
+end
+
+function actor_nomoney_60000(actor, npc)
+	return actor:money() < 60000
+end
+
+function actor_nomoney_80000(actor, npc)
+	return actor:money() < 80000
+end
+
+function actor_nomoney_100000(actor, npc)
+	return actor:money() < 100000
+end
+
+-----------------------------------------------------------------------
+-----------------------------------------------------------------------
+
+local communities_relations
+local index_for_community
+
+local function load_communities_relations()
+	local index = 1
+	local comm,id,rel
+
+	index_for_community = {}
+	communities_relations = {}
+
+	local ini = sys_ini
+	local communities = ini:r_string("game_relations", "communities")
+	for comm,id in string.gmatch(communities, "([%w_]+)%s*,%s*([%d%.%-]+)%,*") do
+		local t = {}
+		local relations = ini:r_string("communities_relations", comm)
+		for rel in string.gmatch(relations, "([%d%.%-]+)%,*") do
+			table.insert(t, tonumber(rel))
+		end
+		communities_relations[comm] = t
+		index_for_community[comm] = index
+		index = index + 1
+	end
+end
+
+function community_relation(community, actor)
+	if index_for_community == nil then
+		load_communities_relations()
+	end
+	local relations = communities_relations[community]
+	if relations == nil then
+		return -5000
+	end
+	return relations[index_for_community[db.actor:character_community()]] +
+			relation_registry.community_goodwill(community, db.actor:id())
+end
+
+function community_community_relation(community1, community2)
+	if index_for_community == nil then
+		load_communities_relations()
+	end
+	local relations = communities_relations[community1]
+	if relations == nil then
+		return -5000
+	end
+	return relations[index_for_community[community2]] +
+			relation_registry.community_goodwill(community1, community2)
+end
+
+-----------------------------------------------------------------------
+
+function gulag_enemy(w, community_name)
+	local gulag = xr_gulag.get_gulag_by_name(w)
+	if (gulag) then
+		if gulag:npc_is_enemy_of_stalkers(db.actor, community_name) then return true end
+	end
+	return false
+end
+
+function dolg_is_enemy(trader, actor)
+	if community_relation("dolg", db.actor:id()) < -400
+	or gulag_enemy("bar_dolg_general") == true
+	or gulag_enemy("bar_visitors") == true
+	or gulag_enemy("bar_dolg_bunker") == true
+	or gulag_enemy("bar_dolg_veterans") == true
+	or gulag_enemy("bar_zastava_2") == true
+	or gulag_enemy("bar_zastava") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function freedom_is_enemy(trader, actor)
+	if community_relation("freedom", db.actor:id()) < -400
+	or gulag_enemy("mil_freedom") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function stalker_is_enemy(trader, actor)
+	if community_relation("stalker", db.actor:id()) < -400
+	or gulag_enemy("esc_lager") == true
+	or gulag_enemy("bar_dolg_general", "stalker") == true
+	or gulag_enemy("bar_visitors", "stalker") == true
+	or gulag_enemy("bar_dolg_bunker", "stalker") == true
+	or gulag_enemy("bar_dolg_veterans", "stalker") == true
+	or gulag_enemy("bar_zastava_2", "stalker") == true
+	or gulag_enemy("bar_zastava", "stalker") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function bandit_is_enemy(trader, actor)
+	if community_relation("bandit", db.actor:id()) < -400
+	or gulag_enemy("esc_fabrika_bandit") == true
+	or gulag_enemy("val_lager_bandits") == true
+	or gulag_enemy("agr_u_bandits") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function killer_is_enemy(trader, actor)
+	if not has_alife_info("escape_lager_killers_die") and not has_alife_info("esc_fanat_die") then
+		return false
+	elseif community_relation("killer", db.actor:id()) < -400
+	and ( has_alife_info("bar_rescue_research_done") or has_alife_info("bar_rescue_research_fail") or has_alife_info("new_yantar_level_changers") ) then
+		return true
+	else
+		return false
+	end
+end
+
+function military_is_enemy(trader, actor)
+	if community_relation("military", db.actor:id()) < -400
+	or gulag_enemy("esc_bridge") == true
+	or gulag_enemy("esc_specnaz") == true
+	or gulag_enemy("esc_blokpost") == true
+	or gulag_enemy("agr_nii") == true
+	or gulag_enemy("agr_u_soldiers") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function check_military_relation_info()
+	if not db.actor then
+		return
+	end
+	if community_relation("military", db.actor:id()) < -400 then
+		if has_alife_info("guide_predbannik_allowed") then
+			db.actor:disable_info_portion("guide_predbannik_allowed")
+--			log1("Relation manager: disabling guide_predbannik_allowed")
+		end
+	else
+		if not has_alife_info("guide_predbannik_allowed") then
+			db.actor:give_info_portion("guide_predbannik_allowed")
+		end
+	end
+end
+
+function ecolog_is_enemy(trader, actor)
+	if community_relation("ecolog", db.actor:id()) < -400 then
+		return true
+	else
+		return false
+	end
+end
+
+function monolith_is_enemy(trader, actor)
+	if not has_alife_info("freeplay") then
+		return false
+	elseif community_relation("monolith", db.actor:id()) < -400
+	or gulag_enemy("mil_monolit") == true
+	or gulag_enemy("pri_monolith") == true then
+		return true
+	else
+		return false
+	end
+end
+
+function stranger_is_enemy(trader, actor)
+	if community_relation("stranger", db.actor:id()) < -400 then
+		return true
+	else
+		return false
+	end
+end
+
+function stranger_is_friendly(trader, actor)
+	return not stranger_is_enemy(trader, actor)
+end
+
+function actor_has_enemy(trader, actor)
+	if dolg_is_enemy(trader, actor) then
+		return true
+	elseif freedom_is_enemy(trader, actor) then
+		return true
+	elseif stalker_is_enemy(trader, actor) then
+		return true
+	elseif bandit_is_enemy(trader, actor) then
+		return true
+	elseif killer_is_enemy(trader, actor) then
+		return true
+	elseif military_is_enemy(trader, actor) then
+		return true
+	elseif ecolog_is_enemy(trader, actor) then
+		return true
+	elseif monolith_is_enemy(trader, actor) then
+		return true
+	elseif stranger_is_enemy(trader, actor) then
+		return true
+	else
+		return false
+	end
+end
+
+function repair_relation_dolg(trader, actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_general",  game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_bunker",   game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_veterans", game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_zastava_2",     game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_zastava",       game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_visitors",      game_object.neutral, db.actor)
+
+	if community_relation("dolg", db.actor:id()) < -400 and db.actor:character_community() == "actor_dolg" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("bar_dolg_community_leader_done") then
+			db.actor:disable_info_portion("bar_dolg_community_leader_done")
+			if not has_alife_info("bar_actor_exit_dolg_community") then
+				db.actor:give_info_portion("bar_actor_exit_dolg_community")
+			end
+		end
+	end
+
+	local oldvalue = community_relation("dolg", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("dolg", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_freedom(trader, actor)
+	xr_gulag.setGulagRelation_ex ("mil_freedom",         game_object.neutral, db.actor)
+
+	if db.actor and db.actor:character_community() == "actor_freedom" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("mil_leader_attach_community") then
+			db.actor:disable_info_portion("mil_leader_attach_community")
+			if not has_alife_info("mil_actor_exit_freedom_community") then
+				db.actor:give_info_portion("mil_actor_exit_freedom_community")
+			end
+		end
+	end
+
+	local oldvalue = community_relation("freedom", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("freedom", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_stalker(trader, actor)
+	xr_gulag.setGulagRelation_ex ("esc_lager",         game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_general",  game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_bunker",   game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_visitors",      game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_dolg_veterans", game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_zastava_2",     game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("bar_zastava",       game_object.neutral, db.actor)
+
+	local oldvalue = community_relation("stalker", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("stalker", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_bandit(trader, actor)
+	if db.actor and db.actor:character_community() == "actor_bandit" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("bandit_actor_in_bandit_community") then
+			db.actor:disable_info_portion("bandit_actor_in_bandit_community")
+			if not has_alife_info("bandit_actor_exit_bandit_community") then
+				db.actor:give_info_portion("bandit_actor_exit_bandit_community")
+			end
+		end
+	end
+
+	xr_gulag.setGulagRelation_ex ("esc_fabrika_bandit",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("val_lager_bandits",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("agr_u_bandits",		game_object.neutral, db.actor)
+
+	local oldvalue = community_relation("bandit", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("bandit", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_killer(trader, actor)
+	if db.actor and db.actor:character_community() == "actor_killer" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("killer_actor_in_killer_community") then
+			db.actor:disable_info_portion("killer_actor_in_killer_community")
+			if not has_alife_info("killer_actor_exit_killer_community") then
+				db.actor:give_info_portion("killer_actor_exit_killer_community")
+			end
+		end
+	end
+
+	local oldvalue = community_relation("killer", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("killer", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_military(trader, actor)
+	xr_gulag.setGulagRelation_ex ("esc_bridge",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("esc_specnaz",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("esc_blokpost",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("agr_nii",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("agr_u_soldiers",	game_object.neutral, db.actor)
+
+	local oldvalue = community_relation("military", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("military", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+	del_esc_bridge_bribe_zone()
+end
+
+function repair_relation_ecolog(trader, actor)
+	if db.actor and db.actor:character_community() == "actor_ecolog" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("ecolog_actor_in_ecolog_community") then
+			db.actor:disable_info_portion("ecolog_actor_in_ecolog_community")
+			if not has_alife_info("ecolog_actor_exit_ecolog_community") then
+				db.actor:give_info_portion("ecolog_actor_exit_ecolog_community")
+			end
+		end
+	end
+
+	local oldvalue = community_relation("ecolog", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("ecolog", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_monolith(trader, actor)
+	if db.actor and db.actor:character_community() == "actor_monolith" then
+		db.actor:set_character_community("actor", 0, 0)
+		if has_alife_info("monolith_actor_in_monolith_community") then
+			db.actor:disable_info_portion("monolith_actor_in_monolith_community")
+			if not has_alife_info("monolith_actor_exit_monolith_community") then
+				db.actor:give_info_portion("monolith_actor_exit_monolith_community")
+			end
+		end
+	end
+
+	xr_gulag.setGulagRelation_ex ("mil_monolit",	game_object.neutral, db.actor)
+	xr_gulag.setGulagRelation_ex ("pri_monolith",	game_object.neutral, db.actor)
+
+	local oldvalue = community_relation("monolith", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("monolith", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function repair_relation_wermacht(trader, actor)
+	local oldvalue = community_relation("wermacht", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("wermacht", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", 3, "cheater", 5000)
+end
+
+function repair_relation_stranger(trader, actor)
+	local oldvalue = community_relation("stranger", db.actor:id())
+	local newvalue = oldvalue*(-1)
+	relation_registry.change_community_goodwill ("stranger", db.actor:id(), newvalue)
+	news_manager.send_tip(db.actor, "repair_relation_tip_01", nil, "druzba", 5000)
+end
+
+function del_esc_bridge_bribe_zone()
+	if not has_alife_info("esc_bridge_pass_on") then
+			db.actor:give_info_portion("esc_bridge_pass_on")
+		end
+
+		if has_alife_info("esc_bridge_pass_off") then
+			db.actor:disable_info_portion("esc_bridge_pass_off")
+	end
+end
+
+
+function actor_set_monolith(actor, npc)
+	printf ("ACTOR NOW IN MONOLITH COMMUNITY")
+	if db.actor then
+		update_info_portions_monolith()
+		db.actor:set_character_community ("actor_monolith", 0, 0)
+	end
+	return true
+end
+
+function enter_to_monolith(first_speaker, second_speaker)
+	if math.random(100) < 33 then
+		dialogs.relocate_item_section(second_speaker, "monolit_exo_outfit", "in")
+		if has_alife_info("bar_svoboda_rg6_done") then
+			dialogs.relocate_item_section(second_speaker, "wpn_rg-6", "in")
+			dialogs.relocate_item_section(second_speaker, "ammo_vog-25p", "in")
+		else
+			dialogs.relocate_item_section(second_speaker, "wpn_rpg7", "in")
+			dialogs.relocate_item_section(second_speaker, "ammo_og-7b", "in")
+		end
+	elseif math.random(100) < 67 then
+		dialogs.relocate_item_section(second_speaker, "wpn_mg42", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_7.92x57_fmj", "in")
+		dialogs.relocate_item_section(second_speaker, "monolit_exo_outfit", "in")
+	else
+		dialogs.relocate_item_section(second_speaker, "wpn_wa2000", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_7.62x51_ap", "in")
+		dialogs.relocate_item_section(second_speaker, "monolit_exo_outfit", "in")
+	end
+end
+
+function actor_in_monolith(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_monolith"
+	end
+	return false
+end
+
+function actor_autoset_monolith(actor, npc)
+	printf ("ACTOR NOW IN MONOLITH COMMUNITY")
+	if db.actor then
+		if not actor_in_monolith(actor, npc) then
+			update_info_portions_monolith()
+			db.actor:set_character_community ("actor_monolith", 0, 0)
+		end
+		if has_alife_info("monolit_way_start") then
+			relation_registry.set_community_goodwill ("dolg", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("ecolog", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("killer", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("bandit", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("stalker", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("freedom", db.actor:id (), -5000)
+			relation_registry.set_community_goodwill ("stranger", db.actor:id (), -300)
+			relation_registry.set_community_goodwill ("military", db.actor:id (), -5000)
+			if has_alife_info("spawn_bunker_jupiter") then
+				db.actor:disable_info_portion("spawn_bunker_jupiter")
+			end
+
+			if not has_alife_info("labx_14_actor_autoset_monolit") then
+				db.actor:give_info_portion("labx_14_actor_autoset_monolit")
+				db.actor:give_info_portion("mon_door_unlocked")
+			end
+		end
+	end
+	return true
+end
+
+function update_info_portions_monolith()
+	if has_alife_info("ecolog_actor_in_ecolog_community") then
+		db.actor:disable_info_portion("ecolog_actor_in_ecolog_community")
+		if not has_alife_info("ecolog_actor_exit_ecolog_community") then
+			db.actor:give_info_portion("ecolog_actor_exit_ecolog_community")
+		end
+	end
+	if has_alife_info("bar_dolg_community_leader_done") then
+		db.actor:disable_info_portion("bar_dolg_community_leader_done")
+		if not has_alife_info("bar_actor_exit_dolg_community") then
+			db.actor:give_info_portion("bar_actor_exit_dolg_community")
+		end
+	end
+	if has_alife_info("mil_leader_attach_community") then
+		db.actor:disable_info_portion("mil_leader_attach_community")
+		if not has_alife_info("mil_actor_exit_freedom_community") then
+			db.actor:give_info_portion("mil_actor_exit_freedom_community")
+		end
+	end
+	if has_alife_info("stranger_actor_in_stranger_community") then
+		db.actor:disable_info_portion("stranger_actor_in_stranger_community")
+		if not has_alife_info("stranger_actor_exit_stranger_community") then
+			db.actor:give_info_portion("stranger_actor_exit_stranger_community")
+		end
+	end
+	if has_alife_info("killer_actor_in_killer_community") then
+		db.actor:disable_info_portion("killer_actor_in_killer_community")
+		if not has_alife_info("killer_actor_exit_killer_community") then
+			db.actor:give_info_portion("killer_actor_exit_killer_community")
+		end
+	end
+	if has_alife_info("bandit_actor_in_bandit_community") then
+		db.actor:disable_info_portion("bandit_actor_in_bandit_community")
+		if not has_alife_info("bandit_actor_exit_bandit_community") then
+			db.actor:give_info_portion("bandit_actor_exit_bandit_community")
+		end
+	end
+end
+
+
+function actor_set_stranger(actor, npc)
+	printf ("ACTOR NOW IN STRANGER COMMUNITY")
+	if db.actor then
+		update_info_portions_stranger()
+		db.actor:set_character_community ("actor_stranger", 0, 0)
+		del_esc_bridge_bribe_zone()
+		if not has_alife_info("guide_predbannik_allowed") then
+			db.actor:give_info_portion("guide_predbannik_allowed")
+		end
+	end
+	return true
+end
+
+function enter_to_stranger(first_speaker, second_speaker)
+	if math.random(100) < 33 then
+		dialogs.relocate_item_section(second_speaker, "nebo_exo_outfit", "in")
+		dialogs.relocate_item_section(second_speaker, "wpn_sok95", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_7.62x51_ap", "in")
+	elseif math.random(100) < 67 then
+		dialogs.relocate_item_section(second_speaker, "wpn_saiga", "in")
+		dialogs.relocate_item_section(second_speaker, "wpn_addon_scope", "in")
+		dialogs.relocate_item_section(second_speaker, "nebo_heavy_outfit", "in")
+	else
+		dialogs.relocate_item_section(second_speaker, "wpn_bm16_full", "in")
+		dialogs.relocate_item_section(second_speaker, "ammo_16x70_kart", "in")
+		dialogs.relocate_item_section(second_speaker, "nebo_light_outfit", "in")
+	end
+end
+
+function actor_in_stranger(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_stranger"
+	end
+	return false
+end
+
+function update_info_portions_stranger()
+	if has_alife_info("ecolog_actor_in_ecolog_community") then
+		db.actor:disable_info_portion("ecolog_actor_in_ecolog_community")
+		if not has_alife_info("ecolog_actor_exit_ecolog_community") then
+			db.actor:give_info_portion("ecolog_actor_exit_ecolog_community")
+		end
+	end
+	if has_alife_info("bar_dolg_community_leader_done") then
+		db.actor:disable_info_portion("bar_dolg_community_leader_done")
+		if not has_alife_info("bar_actor_exit_dolg_community") then
+			db.actor:give_info_portion("bar_actor_exit_dolg_community")
+		end
+	end
+	if has_alife_info("mil_leader_attach_community") then
+		db.actor:disable_info_portion("mil_leader_attach_community")
+		if not has_alife_info("mil_actor_exit_freedom_community") then
+			db.actor:give_info_portion("mil_actor_exit_freedom_community")
+		end
+	end
+	if has_alife_info("monolith_actor_in_monolith_community") then
+		db.actor:disable_info_portion("monolith_actor_in_monolith_community")
+		if not has_alife_info("monolith_actor_exit_monolith_community") then
+			db.actor:give_info_portion("monolith_actor_exit_monolith_community")
+		end
+	end
+	if has_alife_info("killer_actor_in_killer_community") then
+		db.actor:disable_info_portion("killer_actor_in_killer_community")
+		if not has_alife_info("killer_actor_exit_killer_community") then
+			db.actor:give_info_portion("killer_actor_exit_killer_community")
+		end
+	end
+	if has_alife_info("bandit_actor_in_bandit_community") then
+		db.actor:disable_info_portion("bandit_actor_in_bandit_community")
+		if not has_alife_info("bandit_actor_exit_bandit_community") then
+			db.actor:give_info_portion("bandit_actor_exit_bandit_community")
+		end
+	end
+end
+
+function actor_can_join_stranger(actor, npc)
+	if not db.actor then
+		return false
+	end
+	if relation_manager.community_relation("actor_stranger", db.actor:id()) < -400 then
+		return false
+	elseif actor_in_stranger(actor, npc) then
+		return false
+	else
+		return true
+	end
+end
+
+function actor_can_not_join_stranger(actor, npc)
+	return not actor_can_join_stranger(actor, npc)
+end
+
+
+function actor_set_killer(actor, npc)
+	printf ("ACTOR NOW IN KILLER COMMUNITY")
+	if db.actor then
+		update_info_portions_killer()
+		db.actor:set_character_community ("actor_killer", 0, 0)
+	end
+	return true
+end
+
+function enter_to_killer(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "wpn_aug", "in")
+	dialogs.relocate_item_section(second_speaker, "killer_scientific_outfit", "in")
+end
+
+function actor_in_killer(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_killer"
+	end
+	return false
+end
+
+function update_info_portions_killer()
+	if has_alife_info("ecolog_actor_in_ecolog_community") then
+		db.actor:disable_info_portion("ecolog_actor_in_ecolog_community")
+		if not has_alife_info("ecolog_actor_exit_ecolog_community") then
+			db.actor:give_info_portion("ecolog_actor_exit_ecolog_community")
+		end
+	end
+	if has_alife_info("bar_dolg_community_leader_done") then
+		db.actor:disable_info_portion("bar_dolg_community_leader_done")
+		if not has_alife_info("bar_actor_exit_dolg_community") then
+			db.actor:give_info_portion("bar_actor_exit_dolg_community")
+		end
+	end
+	if has_alife_info("mil_leader_attach_community") then
+		db.actor:disable_info_portion("mil_leader_attach_community")
+		if not has_alife_info("mil_actor_exit_freedom_community") then
+			db.actor:give_info_portion("mil_actor_exit_freedom_community")
+		end
+	end
+	if has_alife_info("monolith_actor_in_monolith_community") then
+		db.actor:disable_info_portion("monolith_actor_in_monolith_community")
+		if not has_alife_info("monolith_actor_exit_monolith_community") then
+			db.actor:give_info_portion("monolith_actor_exit_monolith_community")
+		end
+	end
+	if has_alife_info("stranger_actor_in_stranger_community") then
+		db.actor:disable_info_portion("stranger_actor_in_stranger_community")
+		if not has_alife_info("stranger_actor_exit_stranger_community") then
+			db.actor:give_info_portion("stranger_actor_exit_stranger_community")
+		end
+	end
+	if has_alife_info("bandit_actor_in_bandit_community") then
+		db.actor:disable_info_portion("bandit_actor_in_bandit_community")
+		if not has_alife_info("bandit_actor_exit_bandit_community") then
+			db.actor:give_info_portion("bandit_actor_exit_bandit_community")
+		end
+	end
+end
+
+function actor_can_join_killer(actor, npc)
+	if not db.actor then
+		return false
+	end
+	if relation_manager.community_relation("killer", db.actor:id()) < -400 then
+		return false
+	elseif actor_in_killer(actor, npc) then
+		return false
+	else
+		return true
+	end
+end
+
+function actor_can_not_join_killer(actor, npc)
+	return not actor_can_join_killer(actor, npc)
+end
+
+
+function actor_set_bandit(actor, npc)
+	printf ("ACTOR NOW IN BANDIT COMMUNITY")
+	if db.actor then
+		update_info_portions_bandit()
+		db.actor:set_character_community ("actor_bandit", 0, 0)
+	end
+	return true
+end
+
+function enter_to_bandit(first_speaker, second_speaker)
+	dialogs.relocate_item_section(second_speaker, "wpn_mp5", "in")
+	dialogs.relocate_item_section(second_speaker, "vodka", "in")
+	dialogs.relocate_item_section(second_speaker, "bandit_master_outfit", "in")
+end
+
+function actor_in_bandit(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_bandit"
+	end
+	return false
+end
+
+function update_info_portions_bandit()
+	if has_alife_info("ecolog_actor_in_ecolog_community") then
+		db.actor:disable_info_portion("ecolog_actor_in_ecolog_community")
+		if not has_alife_info("ecolog_actor_exit_ecolog_community") then
+			db.actor:give_info_portion("ecolog_actor_exit_ecolog_community")
+		end
+	end
+	if has_alife_info("bar_dolg_community_leader_done") then
+		db.actor:disable_info_portion("bar_dolg_community_leader_done")
+		if not has_alife_info("bar_actor_exit_dolg_community") then
+			db.actor:give_info_portion("bar_actor_exit_dolg_community")
+		end
+	end
+	if has_alife_info("mil_leader_attach_community") then
+		db.actor:disable_info_portion("mil_leader_attach_community")
+		if not has_alife_info("mil_actor_exit_freedom_community") then
+			db.actor:give_info_portion("mil_actor_exit_freedom_community")
+		end
+	end
+	if has_alife_info("monolith_actor_in_monolith_community") then
+		db.actor:disable_info_portion("monolith_actor_in_monolith_community")
+		if not has_alife_info("monolith_actor_exit_monolith_community") then
+			db.actor:give_info_portion("monolith_actor_exit_monolith_community")
+		end
+	end
+	if has_alife_info("stranger_actor_in_stranger_community") then
+		db.actor:disable_info_portion("stranger_actor_in_stranger_community")
+		if not has_alife_info("stranger_actor_exit_stranger_community") then
+			db.actor:give_info_portion("stranger_actor_exit_stranger_community")
+		end
+	end
+	if has_alife_info("killer_actor_in_killer_community") then
+		db.actor:disable_info_portion("killer_actor_in_killer_community")
+		if not has_alife_info("killer_actor_exit_killer_community") then
+			db.actor:give_info_portion("killer_actor_exit_killer_community")
+		end
+	end
+end
+
+function actor_can_join_bandit(actor, npc)
+	if not db.actor then
+		return false
+	end
+	if relation_manager.community_relation("bandit", db.actor:id()) < -400 then
+		return false
+	elseif actor_in_bandit(actor, npc) then
+		return false
+	else
+		return true
+	end
+end
+
+function actor_can_not_join_bandit(actor, npc)
+	return not actor_can_join_bandit(actor, npc)
+end
+
+function actor_in_military(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_military"
+	end
+	return false
+end
+
+function actor_not_in_military(actor, npc)
+	return not actor_in_military(actor, npc)
+end
+
+function actor_in_freedom(actor, npc)
+	if db.actor then
+		return db.actor:character_community() == "actor_freedom"
+	end
+	return false
+end
+
+function set_boroda_enemy()
+	if not has_alife_info("red_forest_kill_boroda_quest_start") then
+		return
+	end
+
+	local boroda = level_object_by_sid (story_ids.stalker_boroda)
+
+	if boroda then
+		if boroda:is_stalker() and boroda:alive() then
+			if boroda:relation(db.actor) ~= game_object.enemy then
+				boroda:set_relation(game_object.enemy, db.actor)
+			end
+		end
+	end
+end

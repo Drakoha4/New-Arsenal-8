@@ -1,0 +1,317 @@
+function attach(sm)
+	sm:subscribe({signal = "on_actor_weapon_fire", fun = this.on_actor_weapon_fire})
+	sm:subscribe({signal = "on_actor_weapon_start_firing", fun = this.on_actor_weapon_start_firing})
+	sm:subscribe({signal = "on_actor_weapon_zoom_in", fun = this.on_actor_weapon_zoom_in})
+	sm:subscribe({signal = "on_actor_weapon_zoom_out", fun = this.on_actor_weapon_zoom_out})
+	sm:subscribe({signal = "on_inventory_hide", fun = this.on_inventory_hide})
+	sm:subscribe({signal = "on_key_down", fun = this.on_key_down})
+	sm:subscribe({signal = "on_throw_grenade", fun = this.on_throw_grenade})
+end
+
+local stand_power = get_float("actor_condition", "stand_power")
+local time_factor = get_float("alife", "time_factor")
+
+local cur_wpn = {}
+
+function get_wpn_info(wpn)
+	local t = cur_wpn
+	if (not t.name) or t.name ~= wpn:name() then
+		t.check_silencer = get_bool(wpn:section(), "dsh_wpn.check_silencer", true)
+		t.const_dev_t = 0
+		t.fire_power_loss = get_fire_power_loss(wpn)
+		t.has_silencer = nil
+		t.hit_power = get_float(wpn:section(), "hit_power")
+		t.hit_power_2 = get_float(wpn:section(), "hit_power_2")
+		t.id = wpn:id()
+		t.inv_weight = get_float(wpn:section(), "inv_weight", 0)
+		t.is_knife = wpn:is_knife()
+		t.name = wpn:name()
+		t.silencer_mode = nil
+		t.wpn = wpn
+		t.zoom_body_state = "unknown"
+		t.zoom_enabled = get_bool(wpn:section(), "zoom_enabled", true)
+	end
+	if t.check_silencer and t.has_silencer == nil then
+		t.has_silencer = (sztalker_weapon.get_silencer_status(wpn) == 2)
+	end
+	return cur_wpn
+end
+
+function get_fire_power_loss(wpn)
+	local sect = wpn:section()
+	local fire_power_loss_k = get_float(sect, "dsh_wpn.fire_power_loss_k", 0.1)
+	return stand_power * time_factor * fire_power_loss_k
+end
+
+function check_silencer(cur_wpn)
+	if not cur_wpn.has_silencer then
+		return
+	end
+	local wpn = cur_wpn.wpn
+	local silencer_mode = sztalker_weapon.get_silencer_flag(wpn)
+	if cur_wpn.silencer_mode ~= silencer_mode then
+--		local def_condition_shot_dec = get_float(wpn:section(), "condition_shot_dec")
+--		if silencer_mode then
+--			local cond_shot_dec = def_condition_shot_dec * 4
+--			sztalker_weapon.set_condition_shot_dec(wpn, cond_shot_dec)
+--		else
+--			sztalker_weapon.set_condition_shot_dec(wpn, def_condition_shot_dec)
+--		end
+		cur_wpn.silencer_mode = silencer_mode
+	end
+end
+
+function get_zoom_body_state()
+	local aobj = get_actor_obj()
+	return zoom_mode() and
+		(aobj:is_actor_crouch() and "zoom_crouch" or (aobj:is_actor_creep() and "zoom_creep") or "zoom_normal") or "no_zoom"
+end
+
+function on_actor_weapon_start_firing(wpn)
+	local cur_wpn = get_wpn_info(wpn)
+	check_silencer(cur_wpn)
+	configure_const_dev(cur_wpn)
+end
+
+local knife_anim_length = {}
+local knife_fire_t
+
+function on_actor_weapon_fire(wpn)
+	local t = get_wpn_info(wpn)
+	local fire_power_loss = t.fire_power_loss
+	if fire_power_loss >= 0 then
+		return
+	end
+	if t.is_knife then
+		local sect = wpn:section()
+		if not knife_anim_length[sect] then
+			knife_anim_length[sect] = {}
+		end
+		local power_loss_weight = fire_power_loss * (t.inv_weight > 3.5 and t.inv_weight * 0.3 or 1)
+		local max_power_loss = 0
+		local state = wpn:get_hud_item_state()
+		if state == weapon_states.fire2 and t.hit_power_2 ~= t.hit_power then
+			max_power_loss = fire_power_loss * (t.hit_power_2 / t.hit_power) * 0.3
+		end
+		if knife_fire_t then
+			knife_fire_t:stop()
+		end
+		local anim_len = knife_anim_length[sect][state]
+		if anim_len then
+			knife_fire_t =
+				sztalker_timer.timeout(
+				anim_len / 2,
+				function()
+					db.actor.power = power_loss_weight + max_power_loss
+					knife_fire_t = nil
+				end
+			)
+		else
+			db.actor.power = power_loss_weight + max_power_loss
+			local name = t.name
+			local fire_t = time_global()
+			knife_fire_t =
+				sztalker_timer.wait_condition(
+				function()
+					local item = db.actor:active_item()
+					return not (item and item:name() == name and item:get_hud_item_state() == state)
+				end,
+				function()
+					local item = db.actor:active_item()
+					if item and item:name() == name then
+						knife_anim_length[sect][state] = time_global() - fire_t
+					end
+					knife_fire_t = nil
+				end
+			)
+		end
+	else
+--		local zoom_bs = t.zoom_body_state
+--		local k = (zoom_bs == "zoom_crouch" and 0.75) or (zoom_bs == "zoom_creep" and 0.5) or 1
+--		db.actor.power = fire_power_loss * k
+	end
+end
+
+local grenade_throwing_t
+
+function on_key_down(key, bind)
+	if bind ~= key_bindings.kWPN_ZOOM or db.actor:active_slot() ~= 3 then
+		return
+	end
+	local item = db.actor:active_item()
+	if item and item:is_grenade() then
+		grenade_throwing_t = time_global()
+	end
+end
+
+function on_throw_grenade(obj)
+	local fire_power_loss = get_fire_power_loss(obj)
+	local max_power_loss = 0
+	if grenade_throwing_t then
+		local sect = obj:section()
+		local force_max = get_float(sect, "force_max")
+		local force_min = get_float(sect, "force_min")
+		local force_speed = get_float(sect, "force_grow_speed")
+		local max_t = (force_max - force_min) / force_speed * 1000
+		local t = time_global() - grenade_throwing_t
+		if t > max_t then
+			t = max_t
+		end
+		max_power_loss = fire_power_loss * 2 * (t / max_t)
+		grenade_throwing_t = nil
+	end
+	db.actor.power = fire_power_loss + max_power_loss
+end
+
+function on_inventory_hide()
+	cur_wpn.has_silencer = nil
+end
+
+function calc_const_dev(has_lcu)
+	local max = 0.05
+    if has_lcu then
+        max = 0.001
+    end
+	-- от -max до max
+	return max * math.random() * 2 - max
+end
+
+local apply_const_dev = true
+function configure_const_dev(t)
+	if not (apply_const_dev and t.zoom_enabled and t.wpn:is_weapon_magazined()) then
+		return
+	end
+	if t.const_dev_t < time_global() then
+		local wpn = t.wpn:get_weapon()
+        local binder = t.wpn:binded_object()
+
+        local has_lcu = binder and binder[ "enable_lcu" ]
+		wpn.const_deviation.pitch = calc_const_dev(has_lcu)
+		wpn.const_deviation.yaw = calc_const_dev(has_lcu)
+		t.const_dev_t = time_global() + math.random(500, 2000)
+	end
+end
+
+function on_actor_weapon_zoom_in(obj)
+	apply_const_dev = false
+	if not obj:is_weapon_magazined() or string.find(obj:section(), "wpn_binoc") then
+		return
+	end
+	local wpn = obj:get_weapon()
+	wpn.const_deviation.pitch = 0
+	wpn.const_deviation.yaw = 0
+	local t = get_wpn_info(obj)
+	t.const_dev_t = time_global()
+	ezi_startup(t)
+end
+
+local snd_breathout = sound_object("actor\\breathout")
+local ezi_t = false
+
+function on_actor_weapon_zoom_out(obj)
+	apply_const_dev = false
+	if not obj:is_weapon_magazined() or string.find(obj:section(), "wpn_binoc") then
+		return
+	end
+	local wpn = obj:get_weapon()
+	wpn.const_deviation.pitch = 0
+	wpn.const_deviation.yaw = 0
+	local t = get_wpn_info(obj)
+	t.const_dev_t = time_global()
+	ezi_startup(t)
+end
+
+function ezi_startup(t)
+	if ezi_t then
+		ezi_t:stop()
+	end
+	local aobj, wpn = get_actor_obj(), t.wpn
+	local breathout, breathout_t = false
+	local ezi, delta_time, disp_k, disp_min
+	ezi_t =
+		sztalker_timer.wait_condition(
+		function(timer)
+			if not db.actor:zoom_mode() then
+				return true
+			end
+			if sztalker_weapon.is_rotating_to_zoom(wpn) then
+				return
+			elseif not ezi then
+				ezi = find_effector_zi()
+				if not ezi then
+					return true
+				end
+				disp_k = ezi.zoom_aim_disp_k
+				disp_min = ezi.disp_min
+				if disp_min == 0 and disp_k == 0 then
+					return true
+				end
+				delta_time = ezi.delta_time
+				ezi.delta_time = delta_time / 2
+				ezi.disp_min = disp_min * 2
+				if aobj:is_actor_creep() then
+					timer:reschedule(ezi.delta_time)
+				elseif aobj:is_actor_crouch() then
+					timer:reschedule(ezi.delta_time + math.random(ezi.delta_time))
+				else
+					timer:reschedule(delta_time + math.random(delta_time))
+				end
+				return
+			end
+			if not breathout_t then
+				local cam = actor_camera(0)
+				if cam then
+					local cam_dir = vector():set(0, 0, 0)
+					cam_dir:setHP(cam.direction:getH(), cam.direction:getP())
+					cam_dir:add(ezi.current_point)
+					cam_dir:normalize()
+					local lim_pitch = cam.lim_pitch
+					cam.yaw = -cam_dir:getH()
+					cam.pitch = math.clamp(-cam_dir:getP(), lim_pitch.x, lim_pitch.y)
+				end
+				ezi.current_point = vector():set(0, 0, 0)
+				ezi.last_point = vector():set(0, 0, 0)
+				ezi.target_point = vector():set(0, 0, 0)
+				ezi.delta_time = delta_time
+				ezi.time_passed = delta_time
+				breathout_t = time_global() + 10000
+			end
+			local need_breathout = false
+			if aobj:is_actor_creep() then
+				ezi.disp_min = 0
+			elseif aobj:is_actor_crouch() then
+				if breathout_t > time_global() then
+					ezi.disp_min = 0
+				else
+					ezi.disp_min = disp_min / 2
+					need_breathout = true
+				end
+			else
+				local health_k = 1 - db.actor.health / 0.9
+				local power_k = 1 - db.actor.power / 0.8
+				local cond_k = math.max(health_k, power_k)
+				if cond_k <= 0 then
+					if breathout_t > time_global() then
+						ezi.disp_min = 0
+					else
+						ezi.disp_min = disp_min
+						need_breathout = true
+					end
+				else
+					need_breathout = (ezi.disp_min == 0)
+					ezi.disp_min = disp_min + disp_min * cond_k
+				end
+			end
+			if need_breathout and not breathout then
+				breathout = true
+				snd_breathout:play(db.actor, 0, sound_object.s2d)
+			end
+			timer:reschedule(500)
+		end,
+		function()
+			ezi_t = false
+		end
+	)
+	ezi_t:set_script_name("dsh_wpn.ezi_startup")
+end
+

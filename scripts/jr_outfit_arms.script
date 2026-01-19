@@ -1,0 +1,215 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_first_update",   fun = this.startup })
+  sm:subscribe({ signal = "on_item_to_slot",   fun = this.on_item_to_slot })
+  sm:subscribe({ signal = "on_drop",		   fun = this.check_drop })
+  sm:subscribe({ signal = "on_item_to_ruck",   fun = this.check_drop })
+end
+
+local arm_config = {
+    -- special arm set when no outfit in slot
+    no_outfit = {
+    "act\\act_arm_perchatka_cs_sviter",
+    "act\\act_arm_perchatka_cs_bump"
+    },
+
+    default = {
+    "act\\act_arm_perchatka_cs",
+    "act\\act_arm_perchatka_cs_bump"
+    },
+    default_sci = {
+    "act\\act_arm_perchatka_cs_sci",
+    "act\\act_arm_perchatka_cs_bump"
+    },
+    bandit = {
+    "act\\act_arm_perchatka_cs_bandit",
+    "act\\act_arm_perchatka_cs_bandit_bump"
+    },
+    dolg = {
+    "act\\act_arm_perchatka_cs_dolg",
+    "act\\act_arm_perchatka_cs_dolg_bump"
+    },
+    dolg_sci = {
+    "act\\act_arm_perchatka_cs_dolg_sci",
+    "act\\act_arm_perchatka_cs_dolg_sci_bump"
+    },
+    ecolog = {
+    "act\\act_arm_perchatka_cs_ecolog",
+    "act\\act_arm_perchatka_cs_ecolog_bump"
+    },
+    ecolog_o = {
+    "act\\act_arm_perchatka_cs_ecolog_o",
+    "act\\act_arm_perchatka_cs_ecolog_bump"
+    },
+    exo = {
+    "act\\act_arm_perchatka_cs_exo",
+    "act\\act_arm_perchatka_cs_exo_bump"
+    },
+    exo_na = {
+    "act\\act_arm_perchatka_cs_exo_na",
+    "act\\act_arm_perchatka_cs_exo_na_bump"
+    },
+    killer = {
+    "act\\act_arm_perchatka_cs_killer",
+    "act\\act_arm_perchatka_cs_killer_bump"
+    },
+    killer_sci = {
+    "act\\act_arm_perchatka_cs_killer_sci",
+    "act\\act_arm_perchatka_cs_killer_sci_bump"
+    },
+    monolit = {
+    "act\\act_arm_perchatka_cs_monolit",
+    "act\\act_arm_perchatka_cs_monolit_bump"
+    },
+    monolit_sci = {
+    "act\\act_arm_perchatka_cs_monolit_sci",
+    "act\\act_arm_perchatka_cs_monolit_bump"
+    },
+    nebo = {
+    "act\\act_arm_perchatka_cs_nebo",
+    "act\\act_arm_perchatka_cs_nebo_bump"
+    },
+    nebo_sci = {
+    "act\\act_arm_perchatka_cs_nebo_sci",
+    "act\\act_arm_perchatka_cs_nebo_sci_bump"
+    },
+    soldier = {
+    "act\\act_arm_perchatka_cs_soldier",
+    "act\\act_arm_perchatka_cs_monolit_bump"
+    },
+    soldier_sci = {
+    "act\\act_arm_perchatka_cs_soldier_sci",
+    "act\\act_arm_perchatka_cs_soldier_sci_bump"
+    },
+    svoboda = {
+    "act\\act_arm_perchatka_cs_svoboda",
+    "act\\act_arm_perchatka_cs_svoboda_bump"
+    },
+    svoboda_sci = {
+    "act\\act_arm_perchatka_cs_svoboda_sci",
+    "act\\act_arm_perchatka_cs_dolg_sci_bump"
+    }
+}
+
+local texture_normal = false
+local texture_bump = false
+local texture_bump_fix = false
+
+local started = false
+local last_config = false
+
+function init()
+    local def_set = arm_config[ "default" ]
+    --log1("initing arm module, search for textures: " .. def_set[1] .. "*")
+    local textures = texture_find(def_set[1] .. "*")
+    
+    -- Всегда сбрасываем переменные
+    texture_normal = nil
+    texture_bump = nil
+    texture_bump_fix = nil
+    
+    if textures then
+        for n, t in pairs(textures) do
+            --log1("texture name=" .. n)
+            if string.find(n, "_bump#") then
+                --log1("bump fix texture name=" .. n)
+                texture_bump_fix = t
+            elseif string.find(n, "_bump") then
+                --log1("bump texture name=" .. n)
+                texture_bump = t
+            else
+                --log1("normal texture name=" .. n)
+                texture_normal = t
+            end
+        end
+    end
+    
+    -- Логируем, что нашли
+    log1(string.format("init results: normal=%s, bump=%s, bump_fix=%s", 
+        tostring(texture_normal), tostring(texture_bump), tostring(texture_bump_fix)))
+end
+
+function set_texture(t, name)
+    -- Добавляем защиту
+    if not t then
+        log1("ERROR: set_texture called with nil/false for: " .. tostring(name))
+        return
+    end
+    --log1("set_texture name=" .. name)
+    t:load(name)
+end
+
+function set_texture(t, name)
+    --log1("set_texture name=" .. name)
+    if not t or type(t) ~= "userdata" then
+        log1("ERROR: set_texture called with invalid texture object for: " .. tostring(name))
+        return
+    end
+    t:load(name)
+end
+
+function apply_arm_set(new_config)
+    if not texture_normal then
+        init()
+    end
+
+    -- Проверяем, что все текстуры инициализированы
+    if not texture_normal or not texture_bump or not texture_bump_fix then
+        log1("ERROR: Texture objects not initialized properly")
+        log1("texture_normal: " .. tostring(texture_normal))
+        log1("texture_bump: " .. tostring(texture_bump))
+        log1("texture_bump_fix: " .. tostring(texture_bump_fix))
+        return
+    end
+
+    if new_config ~= last_config then
+        --log1("appling new arm set=" .. new_config)
+
+        local new_set = arm_config[ new_config ]
+        if not new_set then
+            -- ОШИБКА: здесь было log1("unknown arm set: " .. new_set) - new_set это таблица или nil, не строка
+            -- Исправляем:
+            log1("unknown arm set for config: " .. tostring(new_config))
+            return
+        end
+
+        last_config = new_config
+
+        set_texture(texture_normal,     new_set[1])
+        set_texture(texture_bump,       new_set[2])
+        set_texture(texture_bump_fix,   new_set[2] .. "#")
+    end
+end
+
+function on_item_to_slot(obj, sobj)
+    if not started then
+        return
+    end
+
+    if not obj:is_outfit() then
+        return
+    end
+    local new_config = get_string(obj:section(), "arm_set", "default")
+    apply_arm_set(new_config)
+end
+
+function check_drop()
+    if not started then
+        return
+    end
+
+	local outfit_slot = db.actor:item_in_slot(6)
+	if not outfit_slot then
+        apply_arm_set("no_outfit")
+	end
+end
+
+function startup()
+    started = true
+	local outfit_slot = db.actor:item_in_slot(6)
+	if not outfit_slot then
+        apply_arm_set("no_outfit")
+	else
+        local new_config = get_string(outfit_slot:section(), "arm_set", "default")
+        apply_arm_set(new_config)
+    end
+end

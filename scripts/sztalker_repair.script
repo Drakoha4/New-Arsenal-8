@@ -1,0 +1,214 @@
+--------------------------------------------------------------------------------------------------------
+-- Trader Repair
+--------------------------------------------------------------------------------------------------------
+
+local repair_treshold = 0.2
+
+local profix_margin = {
+	[1] = {["weapon"] = 3.2, ["outfit"] = 2.5}, -- >= 0.8
+	[2] = {["weapon"] = 4.2, ["outfit"] = 3.0}, -- >= 0.5
+	[3] = {["weapon"] = 5.0, ["outfit"] = 3.8}, -- >= 0.2
+}
+
+local repair_prices = {
+	["default"]             = {["weapon"] = 1, ["outfit"] = 1},
+
+	-- escape_trader_repair
+	["escape_trader"]       = {["weapon"] = 0.9, ["outfit"] = 0.7},
+	["predbannik_trader"]   = {["weapon"] = 0.9, ["outfit"] = 0.7},
+
+    -- bar_trader_repair
+	["bar_barman"]          = {["weapon"] = 1.2, ["outfit"] = 1.2},
+	["predbannik_barman"]   = {["weapon"] = 1.2, ["outfit"] = 1.2},
+	["zaton_barman"]        = {["weapon"] = 1.2, ["outfit"] = 1.2},
+
+    -- yantar_trader_repair
+	["yan_general_ecolog"]  = {["weapon"] = 1.4, ["outfit"] = 0.6},
+	["jup_general_ecolog"]  = {["weapon"] = 1.4, ["outfit"] = 0.6},
+	["jup_assistant_ecolog"]= {["weapon"] = 1.4, ["outfit"] = 0.6},
+	["f1_ecolog_trader"]    = {["weapon"] = 1.4, ["outfit"] = 0.6},
+	["marsh_trader"]        = {["weapon"] = 1.4, ["outfit"] = 1},
+	["swamp_trader"]        = {["weapon"] = 1.4, ["outfit"] = 1},
+
+    -- mil_trader_repair
+	["stalker_zulus"]       = {["weapon"] = 0.9, ["outfit"] = 1.1},
+	["mil_Svoboda_trader"]  = {["weapon"] = 0.9, ["outfit"] = 1.1},
+	["stalker_vano"]        = {["weapon"] = 0.9, ["outfit"] = 1.1},
+	["stalker_zulus_hr"]    = {["weapon"] = 0.9, ["outfit"] = 1.1},
+
+    -- pripyat_trader_repair
+	["bar_dolg_petrenko"]   = {["weapon"] = 2, ["outfit"] = 2},
+	["pri_trader2"]         = {["weapon"] = 2, ["outfit"] = 2},
+	["stalker_boroda"]      = {["weapon"] = 2, ["outfit"] = 2},
+	["stalker_gavaec"]      = {["weapon"] = 2, ["outfit"] = 2},
+	["zaton_trader"]        = {["weapon"] = 2, ["outfit"] = 2},
+	["lesnik_fedor"]        = {["weapon"] = 2, ["outfit"] = 2},
+	["deda_zombik"]         = {["weapon"] = 2, ["outfit"] = 2},
+	["stalker_pierce"]      = {["weapon"] = 2, ["outfit"] = 2},
+	["monolit_trader"]      = {["weapon"] = 2, ["outfit"] = 2},
+
+    -- military_trader_repair
+	["agr_nii_commander"]   = {["weapon"] = 0.8, ["outfit"] = 0.8},
+	["soldier_trader"]      = {["weapon"] = 0.8, ["outfit"] = 0.8},
+
+	["esc_soldier_blockpost_commander"] = {["weapon"] = 0.8, ["outfit"] = 0.8},
+}
+
+function weapon_repair_cost(trader, wpn)
+    --log1("trader:profile_name()=".. trader:profile_name())
+    return get_repair_full_cost(wpn, "weapon", trader:profile_name())
+end
+
+function armor_repair_cost(trader, armor)
+    --log1("trader:profile_name()=".. trader:profile_name())
+    return get_repair_full_cost(armor, "outfit", trader:profile_name())
+end
+
+function get_repair_full_cost(item, item_type, profile_name)
+	local item_repair_cost = (1-item:condition()) * (item:cost() - addons_cost(item))
+    if item:condition() >= 0.8 then
+        item_repair_cost = item_repair_cost * profix_margin[1][item_type]
+    elseif item:condition() >= 0.5 then
+        item_repair_cost = item_repair_cost * profix_margin[2][item_type]
+    else
+        item_repair_cost = item_repair_cost * profix_margin[3][item_type]
+    end
+	item_repair_cost = item_repair_cost * (repair_prices[profile_name] or repair_prices.default)[item_type]
+    return math.floor(item_repair_cost + add_difficult_weight(item_repair_cost))
+end
+
+function addons_cost(item)
+    if not IsWeapon(item) then
+        return 0
+    end
+
+    local r = 0
+
+    --log1("addons_cost...")
+
+    if sztalker_weapon.get_scope_status(item) == 2 and sztalker_weapon.get_scope_flag(item) then        
+        r = r + get_float(sztalker_weapon.get_scope_name(item), "cost", 0)
+    end
+
+    if sztalker_weapon.get_silencer_status(item) == 2 and sztalker_weapon.get_silencer_flag(item) then        
+        r = r + get_float(sztalker_weapon.get_silencer_name(item), "cost", 0)
+    end
+
+    if sztalker_weapon.get_grenade_launcher_status(item) == 2 and sztalker_weapon.get_grenade_launcher_flag(item) then        
+        r = r + get_float(sztalker_weapon.get_grenade_launcher_name(item), "cost", 0)
+    end
+
+    --log1("addons_cost = "..r)
+
+    return r
+end
+
+function add_difficult_weight(item_repair_cost)
+    return item_repair_cost * 0.45 * (level.get_game_difficulty() - 1)
+end
+
+function trader_repair_precond(trader, actor)
+	local check_slots = {0, 1, 2, 4, 6, 10}
+	for _, cur in ipairs(check_slots) do
+	    local item_in_slot = db.actor:item_in_slot(cur)
+    	if item_in_slot and 1 > item_in_slot:condition() + 0.01 then
+    	    return true
+        end
+    end
+    return false
+end
+
+function check_repair_condition(trader, slot)
+    local item_in_slot = db.actor:item_in_slot(slot)
+	if item_in_slot then
+		local item_repair_cost = slot < 6 and weapon_repair_cost(trader, item_in_slot) or armor_repair_cost(trader, item_in_slot)
+		if item_repair_cost > 0
+		        and db.actor:money() >= item_repair_cost
+		        and 1 > item_in_slot:condition()
+		        and item_in_slot:condition() >= repair_treshold then
+			return true
+		end
+	end
+	return false
+end
+
+function trader_check_money_s0(trader, actor)
+	return check_repair_condition(actor, 0)
+end
+
+function trader_check_money_s1(trader, actor)
+	return check_repair_condition(actor, 1)
+end
+
+function trader_check_money_s2(trader, actor)
+	return check_repair_condition(actor, 2)
+end
+
+function trader_check_money_s4(trader, actor)
+	return check_repair_condition(actor, 4)
+end
+
+function trader_check_money_s6(trader, actor)
+	return check_repair_condition(actor, 6)
+end
+
+function trader_check_money_s10(trader, actor)
+	return check_repair_condition(actor, 10)
+end
+
+function repair_action(trader, slot)
+    local item_in_slot = db.actor:item_in_slot(slot)
+	if item_in_slot then
+		local item_repair_cost = slot < 6 and weapon_repair_cost(trader, item_in_slot) or armor_repair_cost(trader, item_in_slot)
+		item_in_slot:set_condition(1)
+		dialogs.relocate_money(trader, item_repair_cost, "out")
+	end
+end
+
+function trader_repiar_weapon_s0(trader, actor)
+	repair_action(actor, 0)
+end
+
+function trader_repiar_weapon_s1(trader, actor)
+	repair_action(actor, 1)
+end
+
+function trader_repiar_weapon_s2(trader, actor)
+	repair_action(actor, 2)
+end
+
+function trader_repiar_weapon_s4(trader, actor)
+	repair_action(actor, 4)
+end
+
+function trader_repiar_armor_s6(trader, actor)
+	repair_action(actor, 6)
+end
+
+function trader_repiar_armor_s10(trader, actor)
+	repair_action(actor, 10)
+end
+
+function repair_costs(first_speaker, second_speaker)
+	if db.actor then
+    	local task_texture, task_rect = get_texture_info("ui_iconsTotal_lost_money")
+
+		local check_slots = {0, 1, 2, 4, 6, 10}
+		for _, cur in ipairs(check_slots) do
+		    local item_in_slot = db.actor:item_in_slot(cur)
+
+    		if item_in_slot then
+    			local item_repair_cost = cur < 6 and weapon_repair_cost(first_speaker, item_in_slot) or armor_repair_cost(first_speaker, item_in_slot)
+    			if item_repair_cost > 0 then
+                    local item_name_and_price
+                    if item_in_slot:condition() >= repair_treshold then
+    				    item_name_and_price = game.translate_string("list_trader_repair_" .. cur).." %c[255,238,155,23]"..item_repair_cost.."Ru%c[default]"
+                    else
+    				    item_name_and_price = game.translate_string("list_trader_cannot_repair_" .. cur)
+                    end
+   				    db.actor:give_talk_message(item_name_and_price, task_texture, task_rect, "iconed_trade_info")
+    			end
+    		end
+    	end
+    end
+end

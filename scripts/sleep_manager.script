@@ -1,0 +1,85 @@
+-----------------------------------------------------------
+-- С использованием наработок $DreamMod v0.2 by Ab@dDon ---
+-----------------------------------------------------------
+
+local is_sleeping = false
+local curr_scale = 0
+local curr_satiety_v = 0
+local curr_thirst_v = 0
+
+function main(scale)
+	db.actor:stop_talk()
+	db.actor:hide_weapon()
+
+    is_sleeping = true
+    curr_scale = scale
+
+    curr_satiety_v = get_actor_obj().condition.satiety_v
+    get_actor_obj().condition.satiety_v = curr_satiety_v / 12
+
+    curr_thirst_v = get_actor_obj().condition.thirst_v
+    get_actor_obj().condition.thirst_v = curr_thirst_v / 12
+
+	level.disable_input()
+	level.add_pp_effector("teleport.ppe", 2006, false)
+
+  	game.start_tutorial("time_scaling")
+
+	local factor = scale * 2650
+	level.set_time_factor(factor)
+end
+
+function dreamer()
+    --log1("sleep - dreamer call")
+
+	if db.actor:alive() then
+	    db.actor.health = 0.06 * curr_scale
+        db.actor.power = 1
+
+        get_actor_obj().condition.satiety_v = curr_satiety_v
+        get_actor_obj().condition.thirst_v = curr_thirst_v
+    end
+
+	local sleep_video = dream.sleep_video_name_callback()
+	if sleep_video == "" then sleep_video = "without_dream" end
+
+	game.start_tutorial(sleep_video)
+end
+
+function stopper()
+    --log1("sleep - stopper call")
+
+    is_sleeping = false
+
+	level.set_time_factor(sys_ini:r_float("alife","time_factor"))
+
+	if db.actor:alive() then
+		level.add_cam_effector("camera_effects\\dream.anm", 25, false, "")
+		level.add_pp_effector("yantar_underground_psi.ppe", 2007, false)
+		level.add_pp_effector("total_recall.ppe", 2008, false)
+
+		db.actor:restore_weapon()
+
+		local snd_obj = xr_sound.get_safe_sound_object([[characters_voice\human_01\stalker\states\breath\breath_2]])
+		snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 15.0)
+
+		level.add_cam_effector("camera_effects\\hit_back_left.anm", 26, false, "")
+
+    	db.actor:update_condition() --Обновляем движковые эффекты здоровья
+    	get_actor_obj():UpdateArtefactsOnBelt() --И эффекты артефактов
+    	ogse_signals.get_mgr():call("after_time_change") --KRodin: Добавил специальный сигнал для обновления погодного менеджера, таймеров и прочих систем, зависящих от игрового времени.
+	end
+
+	level.enable_input()
+end
+
+function is_sleep_active()
+    return is_sleeping
+end
+
+function new_sleep(obj)
+	if obj and obj:section() == "sleeping_bag" then
+      -- открываем диалог сна
+      level.start_stop_menu( ui_sleep.sleep(), true )
+	end
+end

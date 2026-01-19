@@ -1,0 +1,693 @@
+-------------------------------------------------------
+-- Main New Arsenal script
+-------------------------------------------------------
+
+function attach( sm )
+  sm:subscribe({ signal = "on_npc_hit", fun = this.npc_hit })
+  sm:subscribe({ signal = "on_monster_death", fun = this.monster_death })
+end
+
+local blackwolf = nil
+
+function npc_hit(npc,amount,dir,who,bone_id)
+	if not npc then
+		return
+	end
+
+	spawn_blackwolf(npc, who)
+end
+
+function monster_death(npc,who)
+	if npc:section() == "wolf_black" then
+		blackwolf = nil
+	end
+end
+
+function spawn_blackwolf(owner, who)
+	if owner == nil then
+		return
+	end
+
+	if not string.find(owner:section(), "stalker_monolith_ad") then
+		return
+	end
+
+	if not owner:alive() then
+		return
+	end
+
+	if owner:section() == "stalker_monolith_ad_warlab" and math.random(100) < 97 then
+		return
+	end
+
+	if who ~= nil and who:is_actor() then
+		if blackwolf == nil then
+			blackwolf = alife():create("wolf_black", owner:position(), owner:level_vertex_id(), owner:game_vertex_id())
+
+			local particle = particles_object("anomaly2\\teleport_out_00")
+			if not particle:playing() then
+				particle:play_at_pos(owner:position())
+			end
+
+			local sound = sound_object("anomaly\\teleport_incoming")
+			if not sound:playing() then
+				sound:play_no_feedback(owner, sound_object.s3d, 0, owner:position(), 1.0)
+			end
+		end
+
+		if level.name() == "l03_rinok" then
+			if has_alife_info("rinok_ada_quest_start") and not has_alife_info("rinok_ada_quest_done") then
+				guide_manager.went_to_rinok()
+				db.actor:give_info_portion("rinok_ada_quest_done")
+				return
+			end
+
+			if has_alife_info("rinok_ada2_quest_start") then
+				if not has_alife_info("rinok_ada2_teleport_1") then
+					db.actor:give_info_portion("rinok_ada2_teleport_1")
+					db.actor:give_info_portion("rinok_ada2_hit_timer")
+					news_manager.send_tip(db.actor, "rinok_ada_tip_01", 1, "ada", 5000)
+					level.add_pp_effector ("teleport.ppe", 2006, false)
+					db.actor:set_actor_position(vector():set(78.06, -3.18, 12.69))
+				end
+
+				if has_alife_info("rinok_ada2_hit_timer") then
+					sztalker_timer.timeout(2000, function() db.actor:disable_info_portion("rinok_ada2_hit_timer") end)
+					return
+				end
+
+				if has_alife_info("rinok_ada2_teleport_1") and not has_alife_info("rinok_ada2_teleport_2") then
+					db.actor:give_info_portion("rinok_ada2_teleport_2")
+					db.actor:give_info_portion("rinok_ada2_hit_timer")
+					news_manager.send_tip(db.actor, "rinok_ada_tip_01", 1, "ada", 5000)
+					level.add_pp_effector ("teleport.ppe", 2006, false)
+					db.actor:set_actor_position(vector():set(-81.05, 4.47, -8.04))
+				end
+
+				if has_alife_info("rinok_ada2_hit_timer") then
+					sztalker_timer.timeout(2000, function() db.actor:disable_info_portion("rinok_ada2_hit_timer") end)
+					return
+				end
+
+				if has_alife_info("rinok_ada2_teleport_2") and not has_alife_info("rinok_ada2_teleport_3") then
+					db.actor:give_info_portion("rinok_ada2_teleport_3")
+					db.actor:give_info_portion("rinok_ada2_hit_timer")
+					news_manager.send_tip(db.actor, "rinok_ada_tip_01", 1, "ada", 5000)
+					level.add_pp_effector ("teleport.ppe", 2006, false)
+					db.actor:set_actor_position(vector():set(4.92, -1.54, 33.53))
+				end
+
+				if has_alife_info("rinok_ada2_hit_timer") then
+					sztalker_timer.timeout(2000, function() db.actor:disable_info_portion("rinok_ada2_hit_timer") end)
+					return
+				end
+
+				if has_alife_info("rinok_ada2_teleport_3") and not has_alife_info("rinok_ada2_quest_have") then
+					db.actor:give_info_portion("rinok_ada2_quest_have")
+					level.add_pp_effector ("teleport.ppe", 2006, false)
+					news_manager.send_tip(db.actor, "rinok_ada_tip_02", 2, "ada", 5000)
+				end
+			end
+		end
+	end
+end
+
+
+-------------------------------------------------------
+-- Freeplay (by DEXX OGSM)
+-------------------------------------------------------
+
+-- Удаление лишних переходов
+function disable_sar_entrance()
+    local to_release = {}
+	for id, obj in alife():objects() do
+		if obj and obj:name()=="exit_to_sarcofag_01" then
+			table.insert(to_release, id)
+		end
+	end
+
+	for _, id in pairs(to_release) do
+        local sobj = alife():object(id)
+        if sobj then
+            alife():release(sobj)
+        end
+    end
+end
+
+
+-- Спавн всех нужных переходов
+function set_freeplay()
+	if not db.actor_proxy.online or not has_alife_info("game_end") then
+		xr_effects.after_credits()
+	else
+
+		level.add_pp_effector("teleport.ppe", 2008, false)
+
+		-- Удаление лишних переходов
+		disable_sar_entrance()
+
+		-- Перемещаем актора, засчитываем все задания
+		db.actor:set_actor_position(vector():set(1035.12,-0.0999,229.564))
+
+		set_complete_tasks()
+
+		send_lesnik_freeplay_tip_01()
+	end
+end
+
+
+-- Засчитываем задание "Убить Стрелка"
+function set_complete_tasks()
+	if has_alife_info("aes2_monolit_teleport_ready_final") 
+	    and not has_alife_info("freeplay") 
+	    and (level.name()=="l12_stancia" or level.name()=="l12_stancia_2") 
+	then
+		db.actor:iterate_inventory(del_q_items,db.actor)
+		db.actor:give_info_portion("cit_fail_first_task")
+		db.actor:give_info_portion("freeplay")
+		db.actor:disable_info_portion("game_end")
+		db.gameover_credits_started = false
+		prepare_for_freeplay()
+	end
+end
+
+
+-- Удаляем ненужные квестовые предметы
+function del_q_items(npc, item)
+	if item==nil or alife():object(item:id())==nil then return end
+
+	local section = item:section()
+	if section=="gunslinger_flash" or
+		section=="good_psy_helmet" or
+		section=="bad_psy_helmet" or
+		section=="decoder" or
+		section=="pri_decoder_documents" or
+		section=="val_key_to_underground" 
+	then
+			alife():release(alife():object(item:id()))
+	end
+end
+
+function set_sun()
+end
+
+------------------
+-- My Functions --
+------------------
+
+function new_radar_lcs()
+	if not has_alife_info("new_radar_level_changers") then
+		db.actor:give_info_portion("new_radar_level_changers")
+		level_tasks.add_location(story_ids.sergej_pomidorov1, "crlc_mdl", "pri_oxot_baza")
+		sztalker.send_jupiter_bunker_tip_01()
+	end
+end
+
+function new_military_lcs()
+	if not has_alife_info("new_military_level_changers") then
+		db.actor:give_info_portion("new_military_level_changers")
+	end
+end
+
+function new_yantar_lcs()
+	if not has_alife_info("new_yantar_level_changers") then
+		db.actor:give_info_portion("new_yantar_level_changers")
+	end
+end
+
+function prepare_for_freeplay()
+    local to_release = {}
+
+    for id, obj in alife():objects() do
+		if obj then
+			if string.find(obj:section_name(), "zone_") 
+			    or string.find(obj:section_name(), "helicopter") 
+			    or string.find(obj:section_name(), "zombied") 
+			then
+				if not (string.find(obj:section_name(), "zone_flame") 
+				    or string.find(obj:section_name(), "zone_campfire") 
+				    or string.find(obj:section_name(), "zone_mine_field") 
+				    or string.find(obj:section_name(), "zone_teleport"))
+				then
+					table.insert(to_release, id)
+				end
+			end
+		end
+	end
+
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    --log1("Release: "..sobj:name())
+        	alife():release(sobj)
+    	end
+	end
+
+
+	local obj2 = alife():story_object(story_ids.esc_tutorial_flesh)
+	if obj2 then
+		alife():release(obj2)
+	end
+	local obj3 = alife():story_object(story_ids.esc_suicidal_flash_restrictor)
+	if obj3 then
+		alife():release(obj3)
+	end
+end
+
+function send_generators_tip_01()
+	if db.actor then
+		if has_alife_info("df_player_choose_love") then
+			news_manager.send_tip(db.actor, "generators_tip_01", nil, "barman", 2000)
+		else
+			news_manager.send_tip(db.actor, "generators_tip_02", 2, "ada", 10000)
+		end
+	end
+end
+
+function send_warlab_tip_01()
+	if db.actor then
+		if not has_alife_info("warlab_scientist_talked") then
+			news_manager.send_tip(db.actor, "warlab_tip_01", nil, "barman", 5000)
+		end
+	end
+end
+
+function send_warlab_tip_02()
+	if db.actor then
+		if has_alife_info("df_player_choose_love") then
+			news_manager.send_tip(db.actor, "warlab_tip_02", nil, "barman", 2000)
+		else
+			news_manager.send_tip(db.actor, "warlab_tip_03", 2, "ada", 10000)
+		end
+	end
+end
+
+function send_warlab_tip_03()
+	if db.actor then
+		news_manager.send_tip(db.actor, "warlab_tip_04", 3, "ada", 5000)
+	end
+
+	local sound = sound_object("anomaly\\teleport_incoming")
+	if not sound:playing() then
+		sound:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+	end
+
+	level.add_pp_effector ("teleport.ppe", 2006, false)
+	db.actor:set_actor_position(vector():set(20.85, 1.10, -5.64))
+
+	local ada = alife():story_object(story_ids.warlab_woman_ada)
+	sztalker_timer.release_online(ada.id)
+end
+
+function send_warlab_tip_04()
+	if db.actor then
+		news_manager.send_tip(db.actor, "warlab_tip_05", nil, "barman", 2000)
+	end
+end
+
+function prepare_for_ad_boss_fight()
+	if has_alife_info("df_player_choose_love") then
+		db.actor:give_info_portion("warlab_ad_boss_fight_aborted")
+		return
+	end
+
+	if has_alife_info("warlab_floppy_have") or has_alife_info("warlab_woman_ada_dead") then
+		return
+	end
+
+	db.actor:disable_info_portion("warlab_door_unlocked")
+
+	for i, t in pairs(db.creature) do
+		local war_monolit = level.object_by_id(i)
+		if war_monolit and t and war_monolit:section() == "stalker_monolith" then
+			if war_monolit:alive() then
+				send_warlab_tip_04()
+				return
+			end
+		end
+	end
+
+	inv_box_1 = level_object_by_sid (story_ids.warlab_fight_box)
+	out_object = db.actor
+	in_object = inv_box_1
+
+	local function transfer_player_item (item)
+		if not item:is_outfit() then
+			out_object:transfer_item(item, in_object)
+		end
+	end
+
+	db.actor:inventory_for_each(transfer_player_item)
+
+--	if not has_alife_info("warlab_teleport_to_ad") then
+		db.actor:give_info_portion("warlab_teleport_to_ad")
+--	end
+
+	local ada_willkommen = sound_object("characters_voice\\human_03\\woman\\reactions\\music\\reaction_music_7")
+
+	if not ada_willkommen:playing() then
+		ada_willkommen:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+	end
+
+	local knock_out = sound_object("affects\\hit_fist")
+
+	if not knock_out:playing() then
+		knock_out:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+	end
+
+	-- Check this again just to make sure we're alone
+	if has_alife_info("warlab_teleport_to_ad") then
+		for i, t in pairs(db.creature) do
+			local war_monolit = level.object_by_id(i)
+			if war_monolit and t and war_monolit:character_community() == "monolith" then
+				if war_monolit:alive() then
+					sztalker_timer.release_online(war_monolit:id())
+				end
+			end
+		end
+	end
+
+	level.disable_input()
+	level.add_pp_effector ("teleport.ppe", 2006, false)
+	level.add_cam_effector("camera_effects\\fusker.anm", 999, false, "")
+	db.actor:set_actor_direction(3.10)
+	db.actor:set_actor_position(vector():set(31.650, -3.159, -8.062))
+	sztalker_timer.timeout(5000, function() level.enable_input() end)
+end
+
+function send_pri_decoder_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "pri_decoder_tip_01", nil, nil, 10000)
+		guide_manager.teleport_to_dark_forest_three()
+	end
+end
+
+function send_peshera_guide_tip_01()
+	if db.actor then
+		if has_alife_info("yan_find_scientist_start") then
+			news_manager.send_tip(db.actor, "peshera_guider_tip_01", 0, "saharov", 10000)
+		end
+	end
+end
+
+function send_avp_exit_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "avp_exit_tip_01", 5, "saharov", 10000)
+	end
+end
+
+function send_jupiter_bunker_tip_01()
+	if db.actor then
+		if not has_alife_info("spawn_bunker_jupiter") and not has_alife_info("bar_deactivate_radar_done") then
+			news_manager.send_tip(db.actor, "lx8_pda_tip_01", 5, "saharov", 5000)
+		end
+	end
+end
+
+function send_jupiter_bunker_tip_02()
+	if db.actor then
+		news_manager.send_tip(db.actor, "lx8_pda_tip_02", nil, "saharov", 5000)
+	end
+end
+
+function clear_rad_bunker_monolit()
+	--local sim = alife()
+	--[[for id, obj in sim:objects() do
+		if obj then
+			if IsStalker(obj) and obj:profile_name() == "rad_monolit_bunker" and obj:alive() then
+				if object_location_id(obj) ~= object_location_id(db.actor) then
+					sim:release(obj)
+				end
+			end
+		end
+	end]]
+	send_monster_part_secret_tip_03()
+end
+
+function send_lesnik_freeplay_tip_01()
+	if db.actor then
+		if not has_alife_info("red_forest_lesnik_fedor_dead") then
+			news_manager.send_tip(db.actor, "lesnik_freeplay_tip_01", 5, "lesnik", 10000)
+		end
+	end
+end
+
+function send_soldier_zaton_tip_01()
+	if db.actor then
+		if not has_alife_info("predbannik_predbannik_soldier_dead") and has_alife_info("guide_predbannik_allowed") then
+			news_manager.send_tip(db.actor, "soldier_zaton_tip_01", 5, "soldier", 10000)
+		end
+	end
+end
+
+function send_monster_part_secret_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "monster_part_secret_tip_01", nil, "marsh", 5000)
+	end
+end
+
+function send_monster_part_secret_tip_02()
+	if db.actor then
+		news_manager.send_tip(db.actor, "monster_part_secret_tip_02", nil, "marsh", 5000)
+	end
+end
+
+function send_monster_part_secret_tip_03()
+	if db.actor then
+		if not has_alife_info("marsh_marsh_barman_dead") and not has_alife_info("marsh_mil_svoboda_leader_pda_start") then
+			news_manager.send_tip(db.actor, "monster_part_secret_tip_03", nil, "marsh", 5000)
+		end
+	end
+end
+
+function send_bar_floppy_tip_01()
+	if db.actor and not has_alife_info("df_player_choose_love") then
+		news_manager.send_tip(db.actor, "bar_floppy_tip_01", 5, "ada", 10000)
+	end
+end
+
+function send_x14_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "x14_tip_01", 3, "ada", 5000)
+	end
+end
+
+function send_x14_tip_02()
+	if db.actor then
+		news_manager.send_tip(db.actor, "x14_tip_02", 3, "cheater", 10000)
+	end
+
+	local dm = level_object_by_sid (story_ids.doctor_monolit)
+
+	if dm and dm:is_stalker() then
+		alife():create("zone_teleport",dm:position(),dm:level_vertex_id(),dm:game_vertex_id())
+	end
+end
+
+function remove_rostok_helicopter()
+    local to_release = {}
+	for id, obj in alife():objects() do
+		if obj then
+			if obj:section_name() == "helicopter" and obj:name() == "rostok_helicopter" then
+				table.insert(to_release, id)
+			end
+		end
+	end
+
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    --log1("Release: "..sobj:name())
+        	alife():release(sobj)
+    	end
+	end
+end
+
+function send_cheater_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "na_cheater_tip_01", 1, "cheater", 5000)
+	end
+end
+
+function send_soldier_bribe_tip_01()
+	if db.actor then
+		news_manager.send_tip(db.actor, "soldier_bribe_tip_01", nil, "soldier", 5000)
+	end
+end
+
+function send_soldier_bribe_tip_02()
+	if db.actor then
+		news_manager.send_tip(db.actor, "soldier_bribe_tip_02", nil, "soldier", 5000)
+	end
+end
+
+function send_soldier_bribe_tip_03()
+	if db.actor then
+		news_manager.send_tip(db.actor, "soldier_bribe_tip_03", nil, "soldier", 5000)
+	end
+end
+
+function send_soldier_bribe_tip_04()
+	if db.actor then
+		news_manager.send_tip(db.actor, "soldier_bribe_tip_04", nil, "soldier", 5000)
+	end
+end
+
+function send_hr_karina_tip_01()
+	if db.actor then
+		if not has_alife_info("hr_food_quest_start") and not has_alife_info("hr_hr_woman_karina_dead") then
+			news_manager.send_tip(db.actor, "hr_karina_tip_01", 3, "karina", 10000)
+		end
+	end
+end
+
+local madness = sound_object("monsters\\wolf\\wolf_idle_2")
+
+function spawn_df_black_wolfes()
+	if not db.actor:is_talking() and not has_alife_info("df_ada_quest_done") then
+		level.add_pp_effector("duality_circle.ppe",2006,false)
+		level.add_cam_effector("camera_effects\\drunk.anm",2506,false,"")
+
+		if not madness:playing() then
+			madness:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.25)
+		end
+	end
+
+	if not has_alife_info("df_ada_quest_start") then
+		db.actor:give_info_portion("df_ada_quest_start")
+	end
+
+	if not has_alife_info("df_ada_quest_done") then
+		return
+	end
+
+	if not has_alife_info("agr_find_ghost_start") then
+		return
+	end
+
+	if not has_alife_info("df_artefact_quest_start") and has_alife_info("marsh_flower_ameliya_have") then
+		db.actor:give_info_portion("df_artefact_quest_start")
+	end
+
+	if has_alife_info("df_artefact_quest_start") and not has_alife_info("df_artefact_quest_done") then
+
+        if math.random(100) > 60 then
+    	    release_df_black_wolfes()
+
+    		local particle = particles_object("anomaly2\\teleport_out_00")
+    		if not particle:playing() then
+    			particle:play_at_pos(db.actor:position())
+    		end
+
+    		local position = vector():set(0,0,0)
+    		position.x = db.actor:position().x + math.random(-200,200)/100
+    		position.z = db.actor:position().z + math.random(-200,200)/100
+    		position.y = db.actor:position().y + math.random(30,50)/100
+
+    		alife():create("wolf_black",position,db.actor:level_vertex_id(),db.actor:game_vertex_id())
+        end
+
+		return
+	end
+
+	if not has_alife_info("df_ada2_quest_start") then
+		db.actor:give_info_portion("df_ada2_quest_start")
+	end
+
+	if not db.actor:is_talking() and not has_alife_info("df_ada2_quest_done") then
+		level.add_pp_effector("duality_circle.ppe",2006,false)
+		level.add_cam_effector("camera_effects\\drunk.anm",2506,false,"")
+
+		if not madness:playing() then
+			madness:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.25)
+		end
+	end
+end
+
+function release_df_black_wolfes()
+	local to_release = {}
+	for id, dfbw in alife():objects() do
+		if dfbw and string.find(dfbw:section_name(), "wolf_black") then
+			if not string.find(dfbw:section_name(), "_story") then
+				table.insert(to_release, id)
+			end
+		end
+	end
+
+	for _, id in pairs(to_release) do
+    	local sobj = alife():object(id)
+    	if sobj then
+		    --log1("Release: "..sobj:name())
+        	alife():release(sobj)
+    	end
+	end
+end
+
+function check_monolit_guard()
+	for i, t in pairs(db.creature) do
+		local mg = level.object_by_id(i)
+		if mg and t and mg:is_stalker() and mg:profile_name() == "monolit_robot" then
+			if mg:alive() then
+				news_manager.send_tip(db.actor, "na_final_mission_tip_01", nil, "catbag", 2000)
+				return
+			end
+		end
+	end
+
+	level.disable_input()
+	db.actor:give_info_portion("game_end_na")
+	db.actor:give_info_portion("sar_destroy_quest_done")
+	local snd_obj = xr_sound.get_safe_sound_object([[ambient\earthquake]])
+	snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+	level.add_cam_effector("camera_effects\\earthquake.anm", 1974, false, "")
+
+	inv_box_1 = level_object_by_sid (story_ids.sar_teleport_box)
+	out_object = db.actor
+	in_object = inv_box_1
+
+	local function transfer_player_item (item)
+		out_object:transfer_item(item, in_object)
+	end
+
+	db.actor:inventory_for_each(transfer_player_item)
+
+	local cash = db.actor:money()
+	db.actor:give_money(-cash)
+
+	local to_release = {}
+	for id, obj in alife():objects() do
+		if obj then
+			if obj:name()=="level_prefix_inventory_box_0003" or obj:section_name()=="dsh_treasure_item" then
+				table.insert(to_release, id)
+			end
+		end
+	end
+
+	for _, id in pairs(to_release) do
+        	local sobj = alife():object(id)
+		if sobj then
+            		alife():release(sobj)
+        	end
+    	end
+
+	sztalker_timer.timeout(5000, function() game.start_tutorial("end_game_na") end)
+end
+
+function start_rinok_combat()
+	sztalker_timer.timeout(500, function()
+		for i, t in pairs(db.creature) do
+			local ad = level.object_by_id(i)
+			if ad and t and ad:alive() then
+				if ad:name() == "rinok_woman_ada_combat" then
+--					ad:set_character_community("wermacht", 0, 0)
+					if ad:relation(db.actor) ~= game_object.enemy then
+						ad:set_relation(game_object.enemy, db.actor)
+					end
+				end
+			end
+		end
+	end)
+end
+
+-------------------------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------------------------

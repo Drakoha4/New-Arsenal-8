@@ -1,0 +1,100 @@
+function init( obj )
+  obj:bind_object( anom_binder( obj ) )
+end
+
+class "anom_binder" ( object_binder )
+function anom_binder:__init( obj ) super( obj )
+  self.sm = ogse_signals.get_mgr()
+end
+
+function anom_binder:net_spawn( sobj )
+  if not object_binder.net_spawn( self, sobj ) then
+    return false
+  end
+  add_anomaly( sobj.id, sobj.position, self.object:get_shape_radius(), sobj )
+  self.sm:call( "on_anomaly_spawn", self.object, self )
+  return true
+end
+
+function anom_binder:net_destroy()
+  remove_anomaly( self.object:id() )
+  self.sm:call( "on_anomaly_net_destroy", self.object, self )
+  object_binder.net_destroy( self )
+end
+
+anom_list = {}
+
+function add_anomaly( id, pos, radius, sobj )
+  local lname = sobj.level_name
+  anom_list[ id ] = {
+    pos      = pos,
+    clsid    = sobj:clsid(),
+    radius   = radius or 0,
+    section  = sobj:section_name(),
+    location = lname
+  }
+end
+
+function remove_anomaly( id )
+  anom_list[ id ] = nil
+end
+
+function get_nearest_anomaly( npc )
+  return get_nearest_anomaly_for_pos( npc:position() )
+end
+
+function get_nearest_anomaly_for_pos( posn )
+  local anomid, pos, radius, dist
+  local mindist = 10000000
+  for id, o in pairs( anom_list ) do
+    dist = posn:distance_to( o.pos ) - o.radius
+    if dist < mindist then
+      mindist = dist
+      anomid  = id
+      pos     = o.pos
+      radius  = o.radius
+    end
+  end
+  return anomid, pos, radius, mindist
+end
+
+function get_anomaly_list( npc, radius )
+  return get_anomaly_list_for_pos( npc:position(), radius )
+end
+
+function get_anomaly_list_for_pos( posn, radius )
+  local ret = {}
+  for id, o in pairs( anom_list ) do
+    local sobj = alife():object( id )
+    if sobj then
+      local dist = posn:distance_to( o.pos ) - o.radius
+      if dist < radius then
+        table.insert(
+          ret, { id = id, name = sobj:name(), pos = o.pos, radius = o.radius }
+        )
+      end
+    end
+  end
+  return ret
+end
+
+function spawn_anomaly( section, pos, lv, gv, shape, status )
+  local sobj = alife():create( section, pos, lv, gv )
+  local pk   = get_netpk( sobj, 1 )
+  ASSERT( ( pk and pk:isOk() ), "can't read netpacket of %s", sobj:name() )
+  local data = pk:get()
+  if shape.shtype == 0 then
+    data.shapes:addSphere(
+      shape.radius, vector():set( unpack( shape.center ) )
+    )
+  else
+    data.shapes:addBox(
+      vector():set( unpack( shape.v1 ) ),
+      vector():set( unpack( shape.v2 ) ),
+      vector():set( unpack( shape.v3 ) ),
+      vector():set( unpack( shape.offset ) )
+    )
+  end
+  pk:set( data )
+  return sobj
+end

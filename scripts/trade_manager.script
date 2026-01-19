@@ -1,0 +1,382 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_monster_death",       fun = this.on_death   })
+  sm:subscribe({ signal = "on_monster_net_destroy", fun = this.on_destroy })
+  sm:subscribe({ signal = "on_npc_death",           fun = this.on_death   })
+  sm:subscribe({ signal = "on_npc_net_destroy",     fun = this.on_destroy })
+end
+
+function on_death( obj )
+  local binder     = obj:binded_object()
+  local subscribed = binder[ "trade_manager.subscribed" ]
+  if subscribed then
+    ogse_signals.get_mgr():unsubscribe( subscribed )
+    binder[ "trade_manager.subscribed" ] = nil
+  end
+  local subscribed2 = binder[ "trade_manager.subscribed2" ]
+  if subscribed2 then
+    ogse_signals.get_mgr():unsubscribe( subscribed2 )
+    binder[ "trade_manager.subscribed2" ] = nil
+  end
+end
+
+function on_destroy( obj )
+  on_death( obj )
+  cleanup( obj )
+end
+
+local def_trade_cfg = "misc\\trade_generic.ltx"
+
+local trade_manager = {}
+
+function cleanup( obj )
+  trade_manager[ obj:id() ] = nil
+end
+
+function get_cfg( npc )
+  return trade_manager[ npc:id() ]
+end
+
+function trade_init(npc, cfg)
+	--printf("TRADE INIT[%s]", npc:name())
+
+    if not cfg then
+        cfg = def_trade_cfg
+    end
+
+    local tt = {}
+	trade_manager[npc:id()] = tt
+	tt.cfg_ltx = cfg
+	tt.config = cached_ini_file(cfg)
+
+	-- коэфициенты покупки
+	local str = utils.cfg_get_string(tt.config, "trader", "buy_condition", npc, true, "")
+	if str == nil then
+		abort("Incorrect trader settings. Cannot find buy_condition. [%s]->[%s]", npc:name(), cfg)
+	end
+	tt.buy_condition = xr_logic.parse_condlist(npc, "trade_manager", "buy_condition", str)
+
+	-- коэфициенты продажи
+	str = utils.cfg_get_string(tt.config, "trader", "sell_condition", npc, true, "")
+	if str == nil then
+		abort("Incorrect trader settings. Cannot find sell_condition. [%s]->[%s]", npc:name(), cfg)
+	end
+	tt.sell_condition = xr_logic.parse_condlist(npc, "trade_manager", "sell_condition", str)
+
+	-- список закупки
+	str = utils.cfg_get_string(tt.config, "trader", "buy_supplies", npc, false, "")
+	if str ~= nil then
+		tt.buy_supplies = xr_logic.parse_condlist(npc, "trade_manager", "buy_supplies", str)
+
+        if not tt.resuply_time then
+            local sobj = alife():object( npc:id() )
+            if sobj then
+                local ini  = sobj:spawn_ini()
+                local sect = "trade_manager"
+                if ini:section_exist( sect ) then
+                    local resuply_time = get_string( sect, "resuply_time", nil, ini )
+                    if resuply_time then
+                        tt.resuply_time = unpack_time_from_string( resuply_time )
+--                         log2(
+--                           "TRADE INIT[%s] resuply_time in %s seconds",
+--                           npc:name(), tt.resuply_time:diffSec( game.get_game_time() )
+--                         )
+                    end
+                end
+            end
+        end
+
+    else
+        tt.buy_supplies = nil
+	end
+
+    if npc:alive() then
+        local binder = npc:binded_object()
+        if not binder[ script_name() .. ".subscribed" ] then
+          local s = {
+              [ "signal" ] = "on_update",
+              [ "self"   ] = npc,
+              [ "fun"    ] = this.update,
+          }
+          binder[ script_name() .. ".subscribed" ] = s
+          ogse_signals.get_mgr():subscribe( s )
+
+          --Сигнал для корректного обновления после сна.
+          if tt.resuply_time then
+              local s2 = {
+                  [ "signal" ] = "after_time_change",
+        	      [ "self"   ] = npc:id(),
+                  [ "fun"    ] = this.update_after_time_change,
+              }
+              binder[ script_name() .. ".subscribed2" ] = s2
+              ogse_signals.get_mgr():subscribe( s2 )
+          end
+        end
+    end
+end
+
+function update(npc)
+	local tt = trade_manager[npc:id()]
+	if tt == nil then
+		return
+	end
+
+    if tt.update_time and tt.update_time > time_global() then
+        ogse_signals.get_mgr():reschedule( tt.update_time - time_global() )
+        return
+    end
+
+    local update_t = math.random( 2400, 3600 ) * 1000  -- обновление таймера один раз в 40-60 минут реального времени
+    tt.update_time = time_global() + update_t
+    ogse_signals.get_mgr():reschedule( update_t )
+
+	local str = xr_logic.pick_section_from_condlist(db.actor, npc, tt.buy_condition)
+	if tt.current_buy_condition ~= str then
+		--printf("TRADE [%s]: buy condition = %s", npc:name(), str)
+		npc:buy_condition(tt.config, str)
+		tt.current_buy_condition = str
+	end
+
+	str = xr_logic.pick_section_from_condlist(db.actor, npc, tt.sell_condition)
+	if tt.current_sell_condition ~= str then
+		--printf("TRADE [%s]: sell condition = %s", npc:name(), str)
+		npc:sell_condition(tt.config, str)
+		tt.current_sell_condition = str
+	end
+
+	if tt.buy_supplies == nil then
+		return
+	end
+
+    if tt.resuply_time
+        and tt.resuply_time:diffSec( game.get_game_time() ) > 0
+    then
+      return
+    end
+
+	str = xr_logic.pick_section_from_condlist(db.actor, npc, tt.buy_supplies)
+--	if tt.current_buy_supplies ~= str then
+		--log2("TRADE [%s]: buy_supplies = %s", npc:name(), str)
+		npc:buy_supplies(tt.config, str)
+		tt.current_buy_supplies = str
+--	end
+
+    tt.resuply_time = game.get_game_time()
+      + seconds2ctime( math.random( 3, 5 ) * 3600 ) -- время обновления от 2 до 4 часов игрового времени котороые у нас с реальным совпадает
+
+--    log2(
+--       "TRADE UPDATE[%s] resuply_time in %s seconds",
+--       npc:name(), tt.resuply_time:diffSec( game.get_game_time() )
+--    )
+    local sobj = alife():object( npc:id() )
+    if sobj then
+        local ini  = sobj:spawn_ini()
+        local sect = "trade_manager"
+        ini.readonly = false
+        ini:w_string(
+        sect, "resuply_time", pack_time_to_string( tt.resuply_time )
+        )
+        sobj:save_spawn_ini()
+        -- log2( "TRADE UPDATE[%s] custom_data = %s", npc:name(), sobj.custom_data )
+    end
+end
+
+local function change_new_update_time( slot, next_update )
+  local sm = ogse_signals.get_mgr()
+  local current_time = game.get_game_time()
+
+  local game_time_delta = next_update:diffSec(current_time) --Посчитаем, через сколько игровых секунд нужно обновить торговлю
+
+--  log1("TRADE UPDATE should be updated in " .. game_time_delta)
+
+  local game_time_delta_ms = game_time_delta * 1000 --Переводим в игровые миллисекунды
+  local real_time_delta_ms = game_time_delta_ms / get_float("alife", "time_factor") --Конвертируем в РЕАЛЬНОЕ время
+
+  sm:rechange_scheduled_time( slot, real_time_delta_ms ) --Переустанавливаем таймаут для слота обновления
+end
+
+function update_after_time_change( id ) --Обновление после изменения времени (сна)
+  local obj = level.object_by_id( id )
+  if not obj then return end
+  local binder = obj:binded_object()
+  if not binder then return end
+
+  local slot = binder[ script_name() .. ".subscribed" ]
+  if slot then
+    local tt = trade_manager[ obj:id() ]
+
+    if tt.resuply_time then -- только если еще есть запланированное обновление
+--        log2(
+--            "TRADE AFTER SLEEP UPDATE [%s] planned time %s sec",
+--            obj:name(), tt.resuply_time:diffSec( game.get_game_time() )
+--        )
+
+        tt.update_time = time_global()
+        change_new_update_time( slot, tt.resuply_time )
+    end
+  end
+end
+
+function save(obj, packet)
+	local tt = trade_manager[obj:id()]
+
+	--' Сохраняем присутствует ли инициализированная торговля в принципе.
+	if tt == nil then
+		--printf("TRADE SAVE [%s]: ignored", obj:name())
+		packet:w_bool(false)
+		return
+	else
+		packet:w_bool(true)
+	end
+
+	packet:w_stringZ(tt.cfg_ltx)
+
+	--printf("TRADE SAVE [%s]: current_buy_condition = %s", obj:name(), tostring(tt.current_buy_condition))
+	if tt.current_buy_condition == nil then
+		packet:w_stringZ("")
+	else
+		packet:w_stringZ(tt.current_buy_condition)
+	end
+
+	--printf("TRADE SAVE [%s]: current_sell_condition = %s", obj:name(), tostring(tt.current_sell_condition))
+	if tt.current_sell_condition == nil then
+		packet:w_stringZ("")
+	else
+		packet:w_stringZ(tt.current_sell_condition)
+	end
+
+	--printf("TRADE SAVE [%s]: current_buy_supplies = %s", obj:name(), tostring(tt.current_buy_supplies))
+	if tt.current_buy_supplies == nil then
+		packet:w_stringZ("")
+	else
+		packet:w_stringZ(tt.current_buy_supplies)
+	end
+
+	local cur_tm = time_global()
+
+	if tt.update_time == nil then
+		packet:w_s32(-1)
+	else
+	 	packet:w_s32(tt.update_time - cur_tm)
+	end
+
+	if tt.resuply_time == nil then
+		packet:w_s32(-1)
+	else
+	 	packet:w_s32(tt.resuply_time:diffSec( game.get_game_time() ) * 1000)
+	end
+end
+
+function load(obj, packet)
+	local a = packet:r_bool()
+	if a == false then
+		--printf("TRADE LOAD [%s]: ignored", obj:name())
+		return
+	end
+
+	trade_manager[obj:id()] = {}
+
+	local tt = trade_manager[obj:id()]
+
+	tt.cfg_ltx = packet:r_stringZ()
+	tt.config = cached_ini_file(tt.cfg_ltx)
+
+	--printf("TRADE LOAD [%s]: cfg_ltx = %s", obj:name(), tostring(tt.cfg_ltx))
+
+	a = packet:r_stringZ()
+	--printf("TRADE LOAD [%s]: current_buy_condition = %s", obj:name(), tostring(a))
+	if a ~= "" then
+		tt.current_buy_condition = a
+		obj:buy_condition(tt.config, a)
+	end
+
+	a = packet:r_stringZ()
+	--printf("TRADE LOAD [%s]: current_sell_condition = %s", obj:name(), tostring(a))
+	if a ~= "" then
+		tt.current_sell_condition = a
+		obj:sell_condition(tt.config, a)
+	end
+
+	a = packet:r_stringZ()
+	--printf("TRADE LOAD [%s]: current_buy_supplies = %s", obj:name(), tostring(a))
+	if a ~= "" then
+		tt.current_buy_supplies = a
+	end
+
+	local cur_tm = time_global()
+
+	a = packet:r_s32()
+	if a ~= -1 then
+		tt.update_time = cur_tm + a
+	end
+
+	a = packet:r_s32()
+	if a ~= -1 then
+		tt.resuply_time = game.get_game_time() + seconds2ctime( a / 1000 )
+	end
+end
+
+local wpn_purchase_items =
+{
+    [ "wpn_pb" ] = { silencer = true },
+--  [ "wpn_pb_m1" ] = { silencer = true },
+    [ "wpn_pb_m2" ] = { silencer = true },
+
+    [ "wpn_svd" ] = { scope = true },
+    [ "wpn_svu_pso" ] = { scope = true },
+    [ "wpn_vintorez" ] = { scope = true },
+    [ "wpn_val" ] = { scope = true },
+    [ "wpn_vsk94" ] = { scope = true },
+    [ "wpn_fpk" ] = { scope = true },
+}
+
+function trade_purchase_item_process(npc, sobj)
+
+    local section = sobj:section_name()
+    local addon_cfg = wpn_purchase_items[section]
+
+    if addon_cfg then
+        --log1("trade_purchase_item_process: npc:id()=".. npc:id() .. ", sobj:section_name()=" .. sobj:section_name())
+
+        local addons = flags8():zero()
+        addons:set( sztalker_weapon.addons_flags.scope,       addon_cfg.scope    or false )
+        addons:set( sztalker_weapon.addons_flags.gl,          addon_cfg.gl       or false )
+        addons:set( sztalker_weapon.addons_flags.silencer,    addon_cfg.silencer or false )
+
+        local wpn = sobj:get_weapon()
+        wpn.addon_flags  = addons
+    end
+end
+
+function trade_get_buy_price(npc, section, result, original, deficit_factor)
+--    log1("trade_get_buy_price: " .. npc:id())
+
+    result = result * 0.99
+
+	local str = utils.cfg_get_string(trade_manager[npc:id()].config, "trader", "discounts", nil, false, "", "")
+	if(str=="") then
+		return result
+	end
+
+	local sect = xr_logic.pick_section_from_condlist(db.actor, nil, xr_logic.parse_condlist(nil, "trade_manager", "discounts", str))
+	local koef = utils.cfg_get_number(trade_manager[npc:id()].config, sect, "buy", nil, false, 1)
+--    log1("koef="..koef)
+
+    return result * koef
+end
+
+function trade_get_sell_price(npc, section, result, original, deficit_factor)
+--    log1("trade_get_sell_price: " .. npc:id())
+
+    result = result * 1.01
+
+	local str = utils.cfg_get_string(trade_manager[npc:id()].config, "trader", "discounts", nil, false, "", "")
+	if(str=="") then
+		return result
+	end
+
+	local sect = xr_logic.pick_section_from_condlist(db.actor, nil, xr_logic.parse_condlist(nil, "trade_manager", "discounts", str))
+	local koef = utils.cfg_get_number(trade_manager[npc:id()].config, sect, "sell", nil, false, 1)
+--    log1("koef="..koef)
+
+    return result * koef
+end

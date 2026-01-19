@@ -1,0 +1,124 @@
+local all =
+{
+-- current
+"black.ppe",
+"black_cats.ppe",
+"black_off_slowly.ppe",
+"black_q.ppe",
+"blur.ppe",
+"brighten.ppe",
+"escape.ppe",
+"exhaustion.ppe",
+"gar_ambush_hit.ppe",
+"helm_battle.ppe",
+"helm_exo.ppe",
+"helm_hardhat.ppe",
+"helm_protective.ppe",
+"helm_respirator.ppe",
+"helm_scientific.ppe",
+"intoxication_1.ppe",
+"intoxication_2.ppe",
+"intoxication_3.ppe",
+"inv_medkit.ppe",
+"misery_radiation.ppe",
+"nightvision_g3.ppe",
+"nightvision_mis_100.ppe",
+"noise.ppe",
+"nv_off.ppe",
+"psychic.ppe",
+"sak.ppe",
+"slow_fade.ppe",
+"surge_shock_old.ppe",
+
+-- base
+--"1.ppe",
+--"acidic_mine1.ppe",
+--"acidic1.ppe",
+--"agr_u_fade.ppe",
+--"alcohol.ppe",
+--"amk_shoot.ppe",
+--"anomaly_acidic.ppe",
+--"anomaly_death.ppe",
+--"anomaly_electra.ppe",
+--"anomaly_fuzz.ppe",
+--"anomaly_gravi.ppe",
+--"anomaly_thermal2.ppe",
+--"bast.ppe",
+--"blink.ppe",
+--"bloody.ppe",
+--"controller_hit.ppe",
+--"controller_hit1.ppe",
+--"dead_zone.ppe",
+--"deadcity_wake.ppe",
+--"deadcity_wake_old.ppe",
+--"deadcity_wake_old1.ppe",
+--"deadcity_wake1.ppe",
+--"death1.ppe",
+--"deimos1.ppe",
+--"duality_circle.ppe",
+--"electra1.ppe",
+--"escape.ppe",
+--"fire_hit.ppe",
+--"level_red_forest1.ppe",
+--"monolith_off.ppe",
+--"nightvision.ppe",
+--"nightvision_bad.ppe",
+--"nightvision_bad_01.ppe",
+--"nightvision_bad_02.ppe",
+--"nightvision_elite.ppe",
+--"nightvision_exo_m1.ppe",
+--"nightvision_extra.ppe",
+--"nightvision_good.ppe",
+--"nightvision_good_01.ppe",
+--"nightvision_good_02.ppe",
+--"nightvision_green_extra.ppe",
+--"nightvision_grey.ppe",
+--"nightvision_tactical.ppe",
+--"nightvision_tactical_01.ppe",
+--"nightvision_tactical_02.ppe",
+--"nightvision2.ppe",
+--"p_proba.ppe",
+--"peace_fade.ppe",
+--"proba.ppe",
+--"proba_gray.ppe",
+--"proba_test.ppe",
+--"proba2.ppe",
+--"psi.ppe",
+--"psi1.ppe",
+--"psy_antenna.ppe",
+--"psy_antenna_indoor.ppe",
+--"psychic1.ppe",
+--"radar_psi.ppe",
+--"radar_stop.ppe",
+--"radar_wake.ppe",
+--"radiation.ppe",
+--"snd_shock.ppe",
+--"teleport.ppe",
+--"thermal_mine1.ppe",
+--"thermal1.ppe",
+--"total_recall.ppe",
+--"vibros.ppe",
+--"vibros_p.ppe",
+--"yantar_underground_psi.ppe"
+}
+
+local effect_id = 5056
+local index = -1
+local removed = false
+
+function clear_ppe()
+    level.remove_pp_effector(effect_id)
+    removed = true
+end
+
+function next_ppe()
+    if index == -1 then index = 0 end
+    if not removed then index = index + 1 end
+    removed = false
+    if index > #all then
+        index = 1
+    end
+    local next_ppe = all[index]
+    log1("ppe name="..next_ppe)
+	level.add_pp_effector(next_ppe, effect_id, true)
+end

@@ -1,0 +1,125 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_key_down",       fun = this.on_key_down})
+  sm:subscribe({ signal = "on_drop",		   fun = this.chek_drop })
+  sm:subscribe({ signal = "on_item_to_ruck",   fun = this.chek_drop })
+  sm:subscribe({ signal = "on_first_update",   fun = this.on_first_update })
+end
+
+local snd_nv_start = xr_sound.get_safe_sound_object("weapons\\nv_start")	-- звук включения ПНВ
+local snd_nv_work = xr_sound.get_safe_sound_object("weapons\\nv_loop")	-- звук работающего ПНВ
+local snd_nv_stop = xr_sound.get_safe_sound_object("weapons\\nv_off")	-- звук выключения ПНВ
+
+--уровень громкости звуков
+local snd_nv_fx_volume = 0.5		-- общий уровень громкости звуков
+local snd_nv_start_subvolume = 1	-- громкость звука включения ПНВ
+local snd_nv_work_subvolume = 0.3	-- громкость звука работающего ПНВ
+local snd_nv_stop_subvolume = 1		-- громкость звука выключения ПНВ
+
+function turn_on_nv_fx(nightvision_section)
+	local nightvision_fx = get_string_wq(nightvision_section,"pp_eff_name", nil)
+	level.add_pp_effector(nightvision_fx, 2997, true)
+
+	snd_fx_start()
+
+    jr_xvars.set_value( "jr_night_vision.pnv", true )
+end
+
+function turn_off_nv_fx()
+    if helmet_pnv or outfit_pnv then
+        level.remove_pp_effector(2997)
+
+    	snd_fx_stop()
+
+    	helmet_pnv = false
+    	outfit_pnv = false
+
+        jr_xvars.remove_value( "jr_night_vision.pnv" )
+    end
+end
+
+function snd_fx_start() --Старт звукового сопровождения работы ПНВ
+	if snd_nv_start then
+		snd_nv_start:play_at_pos (db.actor, vector():set(0, 0, 0), 0, sound_object.s2d)
+		snd_nv_start.volume = snd_nv_fx_volume*snd_nv_start_subvolume
+	end
+	if snd_nv_work then
+		snd_nv_work:play_at_pos (db.actor, vector():set(0, 0, 0), 0, sound_object.s2d + sound_object.looped)
+		snd_nv_work.volume = snd_nv_fx_volume*snd_nv_work_subvolume
+	end
+end
+
+function snd_fx_stop() --Остановка звукового сопровождения работы ПНВ
+	if snd_nv_start:playing() then
+		snd_nv_start:stop()
+	end
+	if snd_nv_work:playing() then
+		snd_nv_work:stop()
+	end
+	if snd_nv_stop then
+		snd_nv_stop:play_at_pos (db.actor, vector():set(0, 0, 0), 0, sound_object.s2d)
+		snd_nv_stop.volume = snd_nv_fx_volume*snd_nv_stop_subvolume
+	end
+end
+
+helmet_pnv = false
+outfit_pnv = false
+
+function on_key_down(key, bind)
+	if bind ~= key_bindings.kNIGHT_VISION
+	        or level.main_input_receiver()
+	        or not db.actor:alive() then
+	    return
+	end
+
+    -- if any PNV present - disable it and exit
+    if helmet_pnv or outfit_pnv then
+        turn_off_nv_fx()
+        return
+    end
+
+    try_on_pnv()
+end
+
+function try_on_pnv()
+    local helmet = db.actor:item_in_slot(10)
+    local outfit = db.actor:item_in_slot(6)
+
+    if helmet then
+        local section = get_string( helmet:section(), "nightvision_sect" )
+        if section then
+            turn_on_nv_fx(section)
+            helmet_pnv = true
+            outfit_pnv = false
+        end
+    elseif outfit then
+        local section = get_string( outfit:section(), "nightvision_sect" )
+        if section then
+            turn_on_nv_fx(section)
+            helmet_pnv = false
+            outfit_pnv = true
+        end
+    end
+end
+
+function chek_drop()
+    -- check to disable helmet pnv
+    local helmet = db.actor:item_in_slot(10)
+    if helmet_pnv and not helmet then
+        turn_off_nv_fx()
+    end
+
+    -- check to disable outfit pnv
+    local outfit = db.actor:item_in_slot(6)
+    if outfit_pnv and not outfit then
+        turn_off_nv_fx()
+    end
+end
+
+function on_first_update()
+    local nv_fx_restore = jr_xvars.get_value_safe( "jr_night_vision.pnv" ) or false
+    if nv_fx_restore then
+        if db.actor:alive() and not (helmet_pnv or outfit_pnv) then
+            try_on_pnv()
+        end
+    end
+end

@@ -1,0 +1,371 @@
+----------------------------------------------------------------------------------------------------
+-- Physic door control
+----------------------------------------------------------------------------------------------------
+-- Исходный скрипт: Evgeniy Negrobov (Jon) jon@gsc-game.kiev.ua
+-- Перевод на xr_logic: Andrey Fidrya (Zmey) af@svitonline.com
+-- Доработка: Oleg Kreptul (Haron) haronk@ukr.net
+----------------------------------------------------------------------------------------------------
+
+-- copied from dsh.script
+-- leave here for now, if will be used in other places, extract into dedicated place
+function find_all_vertexes_in_radius( around_pos, radius )
+  local vertexes = {}
+  level.iterate_vertices_inside(
+    around_pos, radius, true,
+    function( lvid )
+      table.insert( vertexes, lvid )
+    end
+  )
+  return vertexes
+end
+
+class "action_door"
+function action_door:__init(obj, storage)
+	--printf	("action_door::action_door() called")
+    self.feel_touch_inside = {}
+	self.object = obj
+	self.st = storage
+	self.snd_obj = nil
+
+	local ini = obj:spawn_ini()
+
+    if ini and ini:section_exist("collide") and ini:line_exist("collide", "block_near_vertexes") then
+	    self.disable_vertexes_on_lock = true
+
+    	self.vertexes_near_door = find_all_vertexes_in_radius(obj:position(), 3)
+    	--log3("Number of blocked vertexes: %s.", #self.vertexes_near_door)
+    end
+end
+
+function action_door:reset_scheme(loading)
+	--log3("_bp: action_door:reset_scheme: self.object:name()='%s'", self.object:name())
+	self.initialized = false
+
+	local ph_shell = self.object:get_physics_shell()
+	if not ph_shell then
+		return
+	end
+	self.joint = ph_shell:get_joint_by_bone_name("door")
+
+	self.low_limits, self.hi_limits = 0, 0
+	self.low_limits, self.hi_limits	= self.joint:get_limits(self.low_limits, self.hi_limits, 0)
+
+	self.block = false
+	self.soundless_block = false
+
+	self.show_tips = self.st.show_tips
+
+	local disable_snd
+	-- Звук нужно отключить, только если скрипт двери для этого объекта используется
+	-- впервые (т.е. после загрузки уровня или после загрузки сохраненной игры),
+	-- иначе игрок услышит хлопок...
+	if not self.st.script_used_more_than_once then
+		disable_snd = true
+		self.st.script_used_more_than_once = true
+	end
+
+    if (self.st.on_inside_entity or self.st.on_inside_empty) and not self.has_feel_touch then
+        self.object:add_feel_touch(
+            1.6, self, self.feel_touch_new_delete, self.feel_touch_contact
+        )
+        self.has_feel_touch = true
+        -- log2(
+        --   "[%s]: %s: add_feel_touch: radius[%s]",
+        --   script_name(), self.object:name(), radius
+        -- )
+    end
+
+	if self.st.closed then
+		--' Если дверь уже закрыта - то нужно закрыть без звука
+		if self:is_closed() then
+			disable_snd = true
+		end
+		self:close_door(disable_snd)
+	else
+		self:open_door(disable_snd)
+	end
+
+	self.object:set_nonscript_usable(false)
+
+	self.initialized = true
+end
+
+function action_door:door_play_snd_from_set(sndset)
+    if self.snd_obj ~= nil then
+       self.snd_obj:stop ()
+       self.snd_obj = nil
+    end
+
+	self.snd_obj = xr_sound.get_sound_object(sndset, "random")
+	if not self.snd_obj then
+		abort("object '%s': unable to create a sound object for sound '%s' (soundset '%s')",
+			self.object:name(), snd, sndset)
+	end
+	self.snd_obj:play_at_pos(self.object, self.object:position())
+end
+
+function action_door:update(delta)
+	--printf("_bp: action_door:update()", delta)
+	if not self.initialized then
+		abort("object '%s': door failed to initialize", self.object:name())
+	end
+
+	if xr_logic.try_switch_to_another_section(self.object, self.st, db.actor) then
+		return
+	end
+end
+
+function action_door:fastcall()
+	if not self.initialized then
+		return false
+	end
+
+	if self.block and self:is_closed() then
+		self:close_action()
+		return true
+	end
+	return false
+end
+
+function action_door:close_action()
+	--printf("_bp: close_action(): %d", time_global())
+
+	--printf("_bp: action_door:update(): door blocked")
+	-- Закрыли до предела, будем блокировать
+	if self.st.no_force then
+		self.joint:set_max_force_and_velocity(0, 0, 0)
+	else
+		self.joint:set_max_force_and_velocity(100000, 1, 0)
+	end
+	self.block = false
+
+	-- Отыграть звук когда дверь захлопнулась:
+	if not self.soundless_block and self.st.snd_close_stop then
+		self:door_play_snd_from_set(self.st.snd_close_stop)
+	end
+
+    if self.st.locked then
+    	--
+        if self.disable_vertexes_on_lock and self.vertexes_near_door then
+        	for i = 1, #self.vertexes_near_door do
+        		level.disable_vertex( self.vertexes_near_door[i] )
+        	end
+        end
+    	--log3("!!Called close door for object: [%s]", self.object:name())
+    end
+end
+
+function action_door:open_door(disable_snd)
+	--printf("_bp: [%s] action_door:open_door()", self.object:name())
+	if not disable_snd then
+		if self.st.snd_open_start then
+			self:door_play_snd_from_set(self.st.snd_open_start)
+		end
+	end
+
+	if self.st.no_force then
+		self.joint:set_max_force_and_velocity(0, 0, 0)
+	else
+		self.joint:set_max_force_and_velocity(5000, -3, 0)
+	end
+	self.block = false
+
+	if self.show_tips and self.st.tip_close then
+		self.object:set_tip_text(self.st.tip_close)
+	end
+
+	--
+    if self.disable_vertexes_on_lock and self.vertexes_near_door then
+    	for i = 1, #self.vertexes_near_door do
+    		level.enable_vertex( self.vertexes_near_door[i] )
+    	end
+    end
+	--log3("--Called open door for object: [%s]", self.object:name())
+
+end
+
+function action_door:is_closed()
+	local angle = self.joint:get_axis_angle(90)
+	--printf("_bp[%s]: action_door:update(): angle %f limits %f, %f",
+	--	self.object:name(), angle, self.low_limits, self.hi_limits)
+	if angle <= self.low_limits then
+		--printf("_bp: close_check(): true")
+		return true
+	end
+	return false
+end
+
+function action_door:close_door(disable_snd)
+	--log3("_bp: [%s] action_door:close_door()", self.object:name())
+	if not disable_snd then
+		if self.st.snd_close_start then
+			self:door_play_snd_from_set(self.st.snd_close_start)
+		end
+	end
+
+	-- Ставим коллбек для отлова окончания закрытия двери (чтобы заблокировать ее и проиграть звук, если нужно):
+	self.object:set_fastcall(self.fastcall,self)
+
+	--printf("_bp: action_door:close_door()")
+	if self.st.no_force then
+		self.joint:set_max_force_and_velocity(0, 0, 0)
+	else
+		self.joint:set_max_force_and_velocity(2000, 3, 0)
+	end
+	self.block = true -- Закрываем и блокируем
+	self.soundless_block = disable_snd
+
+	if self.show_tips then
+		if self.st.locked and self.st.tip_unlock then
+			self.object:set_tip_text(self.st.tip_unlock)
+		elseif self.st.tip_open then
+			self.object:set_tip_text(self.st.tip_open)
+		end
+	end
+end
+
+function action_door:try_switch()
+	--printf("_bp: action_door: object '%s': try_switch", self.object:name())
+	if self.st.on_use then
+        local section = xr_logic.pick_section_from_condlist(db.actor, self.object, self.st.on_use.condlist)
+		if xr_logic.switch_to_section(self.object, self.st, section) then
+			return true
+		end
+	end
+	return false
+end
+
+function action_door:use_callback(door, actor)
+	if self.st.locked then
+		if self.st.snd_open_start then
+			self:door_play_snd_from_set(self.st.snd_open_start)
+		end
+	end
+
+	if self:try_switch() then
+		return
+	end
+
+--	local angle = self.joint:get_axis_angle(90)
+
+--	if angle - self.low_limits > self.hi_limits - angle then
+--		self:open_door(false)
+--	else
+--		self:close_door(false)
+--	end
+end
+
+function action_door:hit_callback(obj, amount, local_direction, who, bone_index)
+	local who_name
+	if who then
+		who_name = who:name()
+	else
+		who_name = "nil"
+	end
+
+	--printf("DOOR: hit_callback: obj='%s', amount=%d, who='%s', bone='%s'", obj:name(), amount, who_name, bone_index)
+	--print_table(self.st.hit_on_bone)
+	if self.st.hit_on_bone[bone_index] ~= nil then
+		local section = xr_logic.pick_section_from_condlist(db.actor, self.object, self.st.hit_on_bone[bone_index].state)
+		xr_logic.switch_to_section(self.object, self.st, section)
+		return
+	end
+end
+
+function action_door:deactivate()
+	self.object:set_tip_text("")
+
+    if self.has_feel_touch then
+      self.object:remove_feel_touch(self, self.feel_touch_new_delete, self.feel_touch_contact)
+      self.has_feel_touch = false
+      -- log2( "[%s]: %s: remove_feel_touch", script_name(), self.object:name() )
+    end
+end
+
+
+function action_door:feel_touch_contact( obj )
+    --return obj:is_actor()
+    return obj:is_custom_monster()
+end
+
+function action_door:feel_touch_new_delete( obj, is_new )
+  if not obj:alive() then return end
+
+  if is_new then
+    self.feel_touch_inside[ obj:id() ] = true
+  else
+    self.feel_touch_inside[ obj:id() ] = nil
+  end
+
+  local is_anybody_inside = self:is_anybody_inside()
+  --log1("self.object:name()="..self.object:name().." is_anybody_inside="..tostring(is_anybody_inside))
+  if is_anybody_inside then
+    if self.st.on_inside_entity then
+        local section = xr_logic.pick_section_from_condlist(db.actor, self.object, self.st.on_inside_entity.condlist)
+        xr_logic.switch_to_section(self.object, self.st, section)
+    end
+  else
+    if self.st.on_inside_empty then
+        local section = xr_logic.pick_section_from_condlist(db.actor, self.object, self.st.on_inside_empty.condlist)
+        xr_logic.switch_to_section(self.object, self.st, section)
+    end
+  end
+end
+
+function action_door:is_anybody_inside()
+    for id, _ in pairs( self.feel_touch_inside ) do
+        local obj
+        if alife():object( id ) then
+            obj = level.object_by_id( id )
+        end
+        if obj then
+          if obj:alive() then
+              --[[if self.vertexes_near_door[ obj:level_vertex_id() ] then
+                  return obj
+              end]]
+              return true
+          else
+              self.feel_touch_inside[ id ] = nil
+          end
+        end
+    end
+    return false
+end
+
+
+function add_to_binder(npc, ini, scheme, section, storage)
+	--printf("DEBUG: add_to_binder: scheme='%s', section='%s'", scheme, section)
+
+	local new_action = action_door(npc, storage)
+
+	-- Зарегистрировать все actions, в которых должен быть вызван метод reset_scheme при изменении настроек схемы:
+	xr_logic.subscribe_action_for_events(npc, storage, new_action)
+end
+
+function set_scheme(npc, ini, scheme, section, gulag_name)
+	local st = xr_logic.assign_storage_and_bind(npc, ini, scheme, section)
+
+	st.logic     = xr_logic.cfg_get_switch_conditions(ini, section, npc)
+
+	st.closed    = utils.cfg_get_bool(ini, section, "closed", npc, false, true)
+	st.locked    = utils.cfg_get_bool(ini, section, "locked", npc, false)
+	st.no_force  = utils.cfg_get_bool(ini, section, "no_force", npc, false, false)
+
+	st.show_tips = utils.cfg_get_bool(ini, section, "show_tips", npc, false, true)
+
+	st.tip_open     = utils.cfg_get_string(ini, section, "tip_open", npc, false, "", "tip_door_open")
+	st.tip_unlock   = utils.cfg_get_string(ini, section, "tip_open", npc, false, "", "tip_door_locked")
+	st.tip_close    = utils.cfg_get_string(ini, section, "tip_close", npc, false, "", "tip_door_close")
+
+	st.snd_open_start  = utils.cfg_get_string(ini, section, "snd_open_start", npc, false, "", "trader_door_open_start")
+	st.snd_close_start = utils.cfg_get_string(ini, section, "snd_close_start", npc, false, "", "trader_door_close_start")
+	st.snd_close_stop  = utils.cfg_get_string(ini, section, "snd_close_stop", npc, false, "", "trader_door_close_stop")
+
+	st.on_use    = xr_logic.cfg_get_condlist(ini, section, "on_use", npc)
+
+	st.hit_on_bone = utils.parse_data_1v(npc, utils.cfg_get_string(ini, section, "hit_on_bone", npc, false, ""))
+
+	st.on_inside_entity    = xr_logic.cfg_get_condlist(ini, section, "on_inside_entity", npc)
+	st.on_inside_empty    = xr_logic.cfg_get_condlist(ini, section, "on_inside_empty", npc)
+
+end

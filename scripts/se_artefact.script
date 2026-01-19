@@ -1,0 +1,94 @@
+class "se_artefact"	(cse_alife_item_artefact)
+
+function se_artefact:__init (section) super (section)
+    --log1("se_artefact section: " .. section)
+    if section == "af_electra_flash" or
+       section == "af_electra_moonlight" or
+       section == "af_electra_sparkler" then
+       self.is_day_night = true
+    else
+       self.is_day_night = false
+    end
+
+	self.ini = nil
+	self.ini_initialized = false
+end
+
+function se_artefact:can_switch_offline ()
+    return cse_alife_item_artefact.can_switch_offline (self)
+end
+
+function se_artefact:can_switch_online ()
+    -- если есть родитель, то ничего не ломаем.
+    if self.parent_id ~= 65535 then
+       return true
+    end
+
+    -- обработаем ситуацию, когда актер дал дуба или вообще отсутствует
+    if not db.actor_proxy.online or db.actor:alive () == false then
+       return self.online  --просто вернем текущее состояние.
+    end
+
+    local can_spawn
+
+	if self.ini == nil or self.spawner == nil then
+		can_spawn = cse_alife_item_artefact.can_switch_online(self)
+	else
+    	if self.online == false then
+    	    can_spawn = (xr_logic.pick_section_from_condlist(db.actor_proxy, self, self.spawner) ~= nil) and cse_alife_item_artefact.can_switch_online(self)
+        else
+            can_spawn = (xr_logic.pick_section_from_condlist(db.actor_proxy, self, self.spawner) ~= nil)
+        end
+    end
+
+    -- check spawner condition first
+    if not can_spawn then
+        return false
+    end
+
+    if self.is_day_night == false then
+       return cse_alife_item_artefact.can_switch_online(self)
+    end
+
+    if self.online == true then
+       --обработаем ситуацию, когда артефакт в онлайне
+       --если ночь
+       if utils.electro_art_enabled () == true then
+          return true
+       end
+       if level.vertex_position (self.m_level_vertex_id):distance_to (db.actor:position ()) < 50 then
+          return true  --если актер слишком близко, то оставляем все как есть
+       end
+       return false -- актер далеко - в оффлайн.
+    else
+        --обработаем ситуацию, когда арефакт в оффлайне
+        --если день, то ничего не делаем
+       if utils.electro_art_enabled () == false then
+          return false
+       end
+       if level.vertex_position (self.m_level_vertex_id):distance_to (db.actor:position ()) < 50 then
+          return false  --если актер слишком близко, то оставляем все как есть
+       end
+       return true -- актер далеко - в онлайн.
+    end
+end
+
+function se_artefact:get_ini()
+	if not self.ini_initialized then
+		self.ini             = self:spawn_ini ()
+		self.ini_initialized = true
+
+		if self.ini:section_exist("spawner") then
+			self.spawner = xr_logic.parse_condlist(db.actor_proxy, "spawner", "cond", self.ini:r_string("spawner", "cond"))
+		end
+	end
+end
+
+function se_artefact:fill_exclusives()
+	self:get_ini()
+end
+
+function se_artefact:on_before_register()
+    cse_alife_item_artefact.on_before_register (self)
+	self:fill_exclusives()
+end

@@ -1,0 +1,874 @@
+function who_is_actor(first_speaker, second_speaker)
+	local npc = second_speaker
+	if db.actor:id() ~= npc:id() then
+		npc	= first_speaker
+	end
+	return npc
+end
+
+function who_is_npc(first_speaker, second_speaker)
+	local npc = second_speaker
+	if db.actor:id() == npc:id() then
+		npc	= first_speaker
+	end
+	return npc
+end
+
+-- AK shotgun upgrade (aut_fire)
+function ak_shotgun_in_slot(first_speaker, second_speaker)
+	local ak_shotgun = db.actor:item_in_slot(2)
+
+	if ak_shotgun and ( string.find(ak_shotgun:section(), "wpn_saiga") or string.find(ak_shotgun:section(), "wpn_vepr") ) then
+		if not sztalker_weapon.get_magazine_flag(ak_shotgun) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function upgrade_ak_shotgun(first_speaker, second_speaker)
+	local ak_shotgun = db.actor:item_in_slot(2)
+
+	if ak_shotgun and ( string.find(ak_shotgun:section(), "wpn_saiga") or string.find(ak_shotgun:section(), "wpn_vepr") ) then
+		if not sztalker_weapon.get_magazine_flag(ak_shotgun) then
+			sztalker_weapon.add_addon_flags(ak_shotgun, sztalker_weapon.addons_flags.magazine)
+			news_manager.relocate_item(db.actor, "in", ak_shotgun:section())
+		end
+	end
+end
+
+-- Crowbar upgrade (replace)
+function crowbar_in_slot(first_speaker, second_speaker)
+	local crowbar = db.actor:item_in_slot(0)
+
+	if crowbar and crowbar:section() == "wpn_crowbar" then
+		return true
+	else
+		return false
+	end
+end
+
+function upgrade_crowbar(first_speaker, second_speaker)
+	local crowbar = db.actor:item_in_slot(0)
+
+	if crowbar and crowbar:section() == "wpn_crowbar" then
+		local release_crowbar = alife():object(crowbar:id())
+		alife():release(release_crowbar)
+		alife():create("wpn_crowbar_punk", db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id(), db.actor:id())
+		news_manager.relocate_item(db.actor, "in", "wpn_crowbar_punk")
+	end
+end
+
+-- SVD (recolor)
+function sniper_in_slot(first_speaker, second_speaker)
+	local sniper = db.actor:item_in_slot(2)
+
+	if sniper and (sniper:section() == "wpn_svd" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd" or sniper:section() == "wpn_svd_m1" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd_m1") then
+		return true
+	else
+		return false
+	end
+end
+
+function sniper_can_upgrade(first_speaker, second_speaker)
+	local sniper = db.actor:item_in_slot(2)
+
+	if sniper and (sniper:section() == "wpn_svd" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd" or sniper:section() == "wpn_svd_m1" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd_m1") then
+		if not sztalker_weapon.get_scope_flag(sniper) and not sztalker_weapon.get_silencer_flag(sniper) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function sniper_can_not_upgrade(first_speaker, second_speaker)
+	return not sniper_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_sniper(first_speaker, second_speaker)
+	local sniper = db.actor:item_in_slot(2)
+
+	if sniper and (sniper:section() == "wpn_svd" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd" or sniper:section() == "wpn_svd_m1" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd_m1") then
+		local new_section
+
+		if sniper:section() == "wpn_svd" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd" then
+			new_section = "wpn_svd_m1"
+		elseif sniper:section() == "wpn_svd_m1" or get_string(sniper:section(), "default_weapon", "") == "wpn_svd_m1" then
+			new_section = "wpn_svd"
+		end
+
+		local wpn_info = sztalker_inventory.get_wpn_info(sniper)
+		local swpn = alife():object( sniper:id() )
+		alife():release( swpn )
+		local sobj = sztalker_inventory.spawn_weapon_in_inv(new_section, wpn_info, db.actor)
+		news_manager.relocate_item(db.actor, "in", new_section)
+	end
+end
+
+
+-- CZ805 upgrade (calibr)
+function cz805_in_slot(first_speaker, second_speaker)
+	local cz805 = db.actor:item_in_slot(2)
+
+	if cz805 and (cz805:section() == "wpn_cz805" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805" or cz805:section() == "wpn_cz805_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805_ak" or cz805:section() == "wpn_scar" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar" or cz805:section() == "wpn_scar_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar_ak") then
+		return true
+	else
+		return false
+	end
+end
+
+function cz805_can_upgrade(first_speaker, second_speaker)
+	local cz805 = db.actor:item_in_slot(2)
+
+	if cz805 and (cz805:section() == "wpn_cz805" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805" or cz805:section() == "wpn_cz805_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805_ak" or cz805:section() == "wpn_scar" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar" or cz805:section() == "wpn_scar_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar_ak") then
+		if not sztalker_weapon.get_scope_flag(cz805) and not sztalker_weapon.get_silencer_flag(cz805) and not sztalker_weapon.get_grenade_launcher_flag(cz805) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function cz805_can_not_upgrade(first_speaker, second_speaker)
+	return not cz805_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_cz805(first_speaker, second_speaker)
+	local cz805 = db.actor:item_in_slot(2)
+
+	if cz805 and (cz805:section() == "wpn_cz805" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805" or cz805:section() == "wpn_cz805_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805_ak" or cz805:section() == "wpn_scar" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar" or cz805:section() == "wpn_scar_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar_ak") then
+		if not sztalker_weapon.get_scope_flag(cz805) and not sztalker_weapon.get_silencer_flag(cz805) and not sztalker_weapon.get_grenade_launcher_flag(cz805) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if cz805:section() == "wpn_cz805" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805" then
+				dialogs.relocate_item_section(trader, "wpn_cz805", "out")
+				dialogs.relocate_item_section(actor, "wpn_cz805_ak", "in")
+			elseif cz805:section() == "wpn_cz805_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_cz805_ak" then
+				dialogs.relocate_item_section(trader, "wpn_cz805_ak", "out")
+				dialogs.relocate_item_section(actor, "wpn_cz805", "in")
+			elseif cz805:section() == "wpn_scar" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar" then
+				dialogs.relocate_item_section(trader, "wpn_scar", "out")
+				dialogs.relocate_item_section(actor, "wpn_scar_ak", "in")
+			elseif cz805:section() == "wpn_scar_ak" or get_string(cz805:section(), "default_weapon", "") == "wpn_scar_ak" then
+				dialogs.relocate_item_section(trader, "wpn_scar_ak", "out")
+				dialogs.relocate_item_section(actor, "wpn_scar", "in")
+			end
+		end
+	end
+end
+
+-- Colt1911&CZ75&DE upgrade (recolor)
+function colt_in_slot(first_speaker, second_speaker)
+	local colt = db.actor:item_in_slot(1)
+
+	if colt and (colt:section() == "wpn_colt1911" or colt:section() == "wpn_cz75" or colt:section() == "wpn_cz75_lcu" or colt:section() == "wpn_desert_eagle") then
+		return true
+	else
+		return false
+	end
+end
+
+function colt_can_upgrade(first_speaker, second_speaker)
+	local colt = db.actor:item_in_slot(1)
+
+	if colt and (colt:section() == "wpn_colt1911" or colt:section() == "wpn_cz75" or colt:section() == "wpn_cz75_lcu" or colt:section() == "wpn_desert_eagle") then
+		if not sztalker_weapon.get_silencer_flag(colt) and not sztalker_weapon.get_scope_flag(colt) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function colt_can_not_upgrade(first_speaker, second_speaker)
+	return not colt_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_colt(first_speaker, second_speaker)
+	local colt = db.actor:item_in_slot(1)
+
+	if colt and (colt:section() == "wpn_colt1911" or colt:section() == "wpn_cz75" or colt:section() == "wpn_cz75_lcu" or colt:section() == "wpn_desert_eagle") then
+		local new_section
+
+		if colt:section() == "wpn_colt1911" then
+			new_section = "wpn_colt1911_cr"
+		elseif colt:section() == "wpn_cz75" or (colt:section() == "wpn_cz75_lcu") then
+			new_section = "wpn_cz75_cr"
+		elseif colt:section() == "wpn_desert_eagle" then
+			new_section = "wpn_eagle_m1"
+		end
+
+		if not sztalker_weapon.get_silencer_flag(colt) and not sztalker_weapon.get_scope_flag(colt) then
+			local wpn_info = sztalker_inventory.get_wpn_info(colt)
+			local swpn = alife():object( colt:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv(new_section, wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", new_section)
+		end
+	end
+end
+
+-- Blaser and Ithaca upgrade (recolor)
+function blaser_in_slot(first_speaker, second_speaker)
+	local blaser = db.actor:item_in_slot(2)
+
+	if blaser and (blaser:section() == "wpn_blaser97" or blaser:section() == "wpn_blaser97_pl" or blaser:section() == "wpn_m37" or blaser:section() == "wpn_m37_pl") then
+		return true
+	else
+		return false
+	end
+end
+
+function blaser_can_upgrade(first_speaker, second_speaker)
+	local blaser = db.actor:item_in_slot(2)
+
+	if blaser and (blaser:section() == "wpn_blaser97" or blaser:section() == "wpn_blaser97_pl" or blaser:section() == "wpn_m37" or blaser:section() == "wpn_m37_pl") then
+		return true
+	else
+		return false
+	end
+end
+
+function blaser_can_not_upgrade(first_speaker, second_speaker)
+	return not blaser_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_blaser(first_speaker, second_speaker)
+	local blaser = db.actor:item_in_slot(2)
+
+	if blaser and (blaser:section() == "wpn_blaser97" or blaser:section() == "wpn_blaser97_pl" or blaser:section() == "wpn_m37" or blaser:section() == "wpn_m37_pl") then
+		local new_section
+
+		if blaser:section() == "wpn_blaser97" then
+			new_section = "wpn_blaser97_pl"
+		elseif blaser:section() == "wpn_blaser97_pl" then
+			new_section = "wpn_blaser97"
+		elseif blaser:section() == "wpn_m37" then
+			new_section = "wpn_m37_pl"
+		elseif blaser:section() == "wpn_m37_pl" then
+			new_section = "wpn_m37"
+		end
+
+		local wpn_info = sztalker_inventory.get_wpn_info(blaser)
+		local swpn = alife():object( blaser:id() )
+		alife():release( swpn )
+		local sobj = sztalker_inventory.spawn_weapon_in_inv(new_section, wpn_info, db.actor)
+		news_manager.relocate_item(db.actor, "in", new_section)
+	end
+end
+
+-- AK-74m upgrade (recolor)
+function ak74m_in_slot(first_speaker, second_speaker)
+	local ak74m = db.actor:item_in_slot(2)
+
+	if ak74m and (ak74m:section() == "wpn_ak74m" or get_string(ak74m:section(), "default_weapon", "") == "wpn_ak74m") then
+		return true
+	else
+		return false
+	end
+end
+
+function ak74m_can_upgrade(first_speaker, second_speaker)
+	local ak74m = db.actor:item_in_slot(2)
+
+	if ak74m and (ak74m:section() == "wpn_ak74m" or get_string(ak74m:section(), "default_weapon", "") == "wpn_ak74m") then
+		if not sztalker_weapon.get_scope_flag(ak74m) and not sztalker_weapon.get_silencer_flag(ak74m) and not sztalker_weapon.get_grenade_launcher_flag(ak74m) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function ak74m_can_not_upgrade(first_speaker, second_speaker)
+	return not ak74m_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_ak74m_green(first_speaker, second_speaker)
+	local ak74m = db.actor:item_in_slot(2)
+
+	if ak74m and (ak74m:section() == "wpn_ak74m" or get_string(ak74m:section(), "default_weapon", "") == "wpn_ak74m") then
+		if not sztalker_weapon.get_scope_flag(ak74m) and not sztalker_weapon.get_silencer_flag(ak74m) and not sztalker_weapon.get_grenade_launcher_flag(ak74m) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			local wpn_info = sztalker_inventory.get_wpn_info(ak74m)
+			local swpn = alife():object( ak74m:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv("wpn_ak74m_sk1", wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", "wpn_ak74m_sk1")
+		end
+	end
+end
+
+function upgrade_ak74m_camo(first_speaker, second_speaker)
+	local ak74m = db.actor:item_in_slot(2)
+
+	if ak74m and (ak74m:section() == "wpn_ak74m" or get_string(ak74m:section(), "default_weapon", "") == "wpn_ak74m") then
+		if not sztalker_weapon.get_scope_flag(ak74m) and not sztalker_weapon.get_silencer_flag(ak74m) and not sztalker_weapon.get_grenade_launcher_flag(ak74m) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			local wpn_info = sztalker_inventory.get_wpn_info(ak74m)
+			local swpn = alife():object( ak74m:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv("wpn_ak74m_m1", wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", "wpn_ak74m_m1")
+		end
+	end
+end
+
+-- P99 upgrade (recolor)
+function p99_in_slot(first_speaker, second_speaker)
+	local p99 = db.actor:item_in_slot(1)
+
+	if p99 and (p99:section() == "wpn_walther" or p99:section() == "wpn_walther_m1"
+	or p99:section() == "wpn_gsh18" or p99:section() == "wpn_gsh18_m1"
+	or p99:section() == "wpn_gsh18_lcu" or p99:section() == "wpn_gsh18_m1_lcu"
+	or p99:section() == "wpn_colt_m3" or p99:section() == "wpn_colt_m3_lcu"
+	or p99:section() == "wpn_colt_m3_sk1" or p99:section() == "wpn_colt_m3_sk1_lcu") then
+		return true
+	else
+		return false
+	end
+end
+
+function p99_can_upgrade(first_speaker, second_speaker)
+	local p99 = db.actor:item_in_slot(1)
+
+	if p99 and (p99:section() == "wpn_walther" or p99:section() == "wpn_walther_m1"
+	or p99:section() == "wpn_gsh18" or p99:section() == "wpn_gsh18_m1"
+	or p99:section() == "wpn_gsh18_lcu" or p99:section() == "wpn_gsh18_m1_lcu"
+	or p99:section() == "wpn_colt_m3" or p99:section() == "wpn_colt_m3_lcu"
+	or p99:section() == "wpn_colt_m3_sk1" or p99:section() == "wpn_colt_m3_sk1_lcu") then
+		if not sztalker_weapon.get_silencer_flag(p99) and not sztalker_weapon.get_scope_flag(p99) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function p99_can_not_upgrade(first_speaker, second_speaker)
+	return not p99_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_p99(first_speaker, second_speaker)
+	local p99 = db.actor:item_in_slot(1)
+
+	if p99 and (p99:section() == "wpn_walther" or p99:section() == "wpn_walther_m1" 
+	or p99:section() == "wpn_gsh18" or p99:section() == "wpn_gsh18_m1"
+	or p99:section() == "wpn_colt_m3" or p99:section() == "wpn_colt_m3_sk1") then
+		local new_section
+
+		if p99:section() == "wpn_walther" then
+			new_section = "wpn_walther_m1"
+		elseif p99:section() == "wpn_walther_m1" then
+			new_section = "wpn_walther"
+		elseif p99:section() == "wpn_gsh18" then
+			new_section = "wpn_gsh18_m1"
+		elseif p99:section() == "wpn_gsh18_m1" then
+			new_section = "wpn_gsh18"
+		elseif p99:section() == "wpn_colt_m3" then
+			new_section = "wpn_colt_m3_sk1"
+		elseif p99:section() == "wpn_colt_m3_sk1" then
+			new_section = "wpn_colt_m3"
+		end
+
+		if not sztalker_weapon.get_silencer_flag(p99) and not sztalker_weapon.get_scope_flag(p99) then
+			local wpn_info = sztalker_inventory.get_wpn_info(p99)
+			local swpn = alife():object( p99:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv(new_section, wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", new_section)
+		end
+	end
+end
+
+-- Striker upgrade (recolor)
+function striker_in_slot(first_speaker, second_speaker)
+	local striker = db.actor:item_in_slot(2)
+
+	if striker and (striker:section() == "wpn_striker" or get_string(striker:section(), "default_weapon", "") == "wpn_striker") then
+		return true
+	else
+		return false
+	end
+end
+
+function striker_can_upgrade(first_speaker, second_speaker)
+	local striker = db.actor:item_in_slot(2)
+
+	if striker and (striker:section() == "wpn_striker" or get_string(striker:section(), "default_weapon", "") == "wpn_striker") then
+		if not sztalker_weapon.get_silencer_flag(striker) and not sztalker_weapon.get_scope_flag(striker) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function striker_can_not_upgrade(first_speaker, second_speaker)
+	return not striker_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_striker(first_speaker, second_speaker)
+	local striker = db.actor:item_in_slot(2)
+
+	if striker and (striker:section() == "wpn_striker" or get_string(striker:section(), "default_weapon", "") == "wpn_striker") then
+		if not sztalker_weapon.get_silencer_flag(striker) and not sztalker_weapon.get_scope_flag(striker) then
+			local wpn_info = sztalker_inventory.get_wpn_info(striker)
+			local swpn = alife():object( striker:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv("wpn_striker_m1", wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", "wpn_striker_m1")
+		end
+	end
+end
+
+-- Groza upgrade (calibr)
+function groza_in_slot(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2" or groza:section() == "wpn_groza_m3") then
+		return true
+	else
+		return false
+	end
+end
+
+function groza_can_upgrade(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2" or groza:section() == "wpn_groza_m3") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function groza_can_not_upgrade(first_speaker, second_speaker)
+	return not groza_can_upgrade(first_speaker, second_speaker)
+end
+
+function groza_can_upgrade_545(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m2" or groza:section() == "wpn_groza_m3") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function groza_can_upgrade_762(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m3") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function groza_can_upgrade_939(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2" or groza:section() == "wpn_groza_m3") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function groza_can_upgrade_556(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function upgrade_groza_545(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m2") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if groza:section() == "wpn_groza" then
+				dialogs.relocate_item_section(trader, "wpn_groza", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m1", "in")
+			elseif groza:section() == "wpn_groza_m2" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m2", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m1", "in")
+			elseif groza:section() == "wpn_groza_m3" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m3", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m1", "in")
+			end
+		end
+	end
+end
+
+function upgrade_groza_762(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if groza:section() == "wpn_groza" then
+				dialogs.relocate_item_section(trader, "wpn_groza", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m2", "in")
+			elseif groza:section() == "wpn_groza_m1" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m2", "in")
+			elseif groza:section() == "wpn_groza_m3" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m3", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m2", "in")
+			end
+		end
+	end
+end
+
+function upgrade_groza_939(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if groza:section() == "wpn_groza_m1" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza", "in")
+			elseif groza:section() == "wpn_groza_m2" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m2", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza", "in")
+			elseif groza:section() == "wpn_groza_m3" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m3", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza", "in")
+			end
+		end
+	end
+end
+
+function upgrade_groza_556(first_speaker, second_speaker)
+	local groza = db.actor:item_in_slot(2)
+
+	if groza and (groza:section() == "wpn_groza" or groza:section() == "wpn_groza_m1" or groza:section() == "wpn_groza_m2") then
+		if not sztalker_weapon.get_scope_flag(groza) and not sztalker_weapon.get_silencer_flag(groza) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if groza:section() == "wpn_groza" then
+				dialogs.relocate_item_section(trader, "wpn_groza", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m3", "in")
+			elseif groza:section() == "wpn_groza_m1" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m3", "in")
+			elseif groza:section() == "wpn_groza_m2" then
+				dialogs.relocate_item_section(trader, "wpn_groza_m2", "out")
+				dialogs.relocate_item_section(actor, "wpn_groza_m3", "in")
+			end
+		end
+	end
+end
+
+-- PP2000 upgrade (recolor)
+function pp2000_in_slot(first_speaker, second_speaker)
+	local pp2000 = db.actor:item_in_slot(2)
+
+	if pp2000 and (pp2000:section() == "wpn_pp2000" or get_string(pp2000:section(), "default_weapon", "") == "wpn_pp2000") then
+		return true
+	else
+		return false
+	end
+end
+
+function pp2000_can_upgrade(first_speaker, second_speaker)
+	local pp2000 = db.actor:item_in_slot(2)
+
+	if pp2000 and (pp2000:section() == "wpn_pp2000" or get_string(pp2000:section(), "default_weapon", "") == "wpn_pp2000") then
+		if not sztalker_weapon.get_silencer_flag(pp2000) and not sztalker_weapon.get_scope_flag(pp2000) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function pp2000_can_not_upgrade(first_speaker, second_speaker)
+	return not pp2000_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_pp2000(first_speaker, second_speaker)
+	local pp2000 = db.actor:item_in_slot(2)
+
+	if pp2000 and (pp2000:section() == "wpn_pp2000" or get_string(pp2000:section(), "default_weapon", "") == "wpn_pp2000") then
+		if not sztalker_weapon.get_silencer_flag(pp2000) and not sztalker_weapon.get_scope_flag(pp2000) then
+			local wpn_info = sztalker_inventory.get_wpn_info(pp2000)
+			local swpn = alife():object( pp2000:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv("wpn_pp2000_m1", wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", "wpn_pp2000_m1")
+		end
+	end
+end
+
+-- HK416 upgrade (recolor)
+function hk416_in_slot(first_speaker, second_speaker)
+	local hk416 = db.actor:item_in_slot(2)
+
+	if hk416 and (hk416:section() == "wpn_hk416" or get_string(hk416:section(), "default_weapon", "") == "wpn_hk416") then
+		return true
+	else
+		return false
+	end
+end
+
+function hk416_can_upgrade(first_speaker, second_speaker)
+	local hk416 = db.actor:item_in_slot(2)
+
+	if hk416 and (hk416:section() == "wpn_hk416" or get_string(hk416:section(), "default_weapon", "") == "wpn_hk416") then
+		if not sztalker_weapon.get_silencer_flag(hk416) and not sztalker_weapon.get_scope_flag(hk416) and not sztalker_weapon.get_grenade_launcher_flag(hk416) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function hk416_can_not_upgrade(first_speaker, second_speaker)
+	return not hk416_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_hk416(first_speaker, second_speaker)
+	local hk416 = db.actor:item_in_slot(2)
+
+	if hk416 and (hk416:section() == "wpn_hk416" or get_string(hk416:section(), "default_weapon", "") == "wpn_hk416") then
+		if not sztalker_weapon.get_silencer_flag(hk416) and not sztalker_weapon.get_scope_flag(hk416) and not sztalker_weapon.get_grenade_launcher_flag(hk416) then
+			local wpn_info = sztalker_inventory.get_wpn_info(hk416)
+			local swpn = alife():object( hk416:id() )
+			alife():release( swpn )
+			local sobj = sztalker_inventory.spawn_weapon_in_inv("wpn_hk416_sk1", wpn_info, db.actor)
+			news_manager.relocate_item(db.actor, "in", "wpn_hk416_sk1")
+		end
+	end
+end
+
+-- Bizon upgrade (calibr)
+function bizon_in_slot(first_speaker, second_speaker)
+	local bizon = db.actor:item_in_slot(2)
+
+	if bizon and (bizon:section() == "wpn_bizon" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon" or bizon:section() == "wpn_bizon_para" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon_para") then
+		return true
+	else
+		return false
+	end
+end
+
+function bizon_can_upgrade(first_speaker, second_speaker)
+	local bizon = db.actor:item_in_slot(2)
+
+	if bizon and (bizon:section() == "wpn_bizon" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon" or bizon:section() == "wpn_bizon_para" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon_para") then
+		if not sztalker_weapon.get_scope_flag(bizon) and not sztalker_weapon.get_silencer_flag(bizon) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function bizon_can_not_upgrade(first_speaker, second_speaker)
+	return not bizon_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_bizon(first_speaker, second_speaker)
+	local bizon = db.actor:item_in_slot(2)
+
+	if bizon and (bizon:section() == "wpn_bizon" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon" or bizon:section() == "wpn_bizon_para" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon_para") then
+		if not sztalker_weapon.get_scope_flag(bizon) and not sztalker_weapon.get_silencer_flag(bizon) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if bizon:section() == "wpn_bizon" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon" then
+				dialogs.relocate_item_section(trader, "wpn_bizon", "out")
+				dialogs.relocate_item_section(actor, "wpn_bizon_para", "in")
+			elseif bizon:section() == "wpn_bizon_para" or get_string(bizon:section(), "default_weapon", "") == "wpn_bizon_para" then
+				dialogs.relocate_item_section(trader, "wpn_bizon_para", "out")
+				dialogs.relocate_item_section(actor, "wpn_bizon", "in")
+			end
+		end
+	end
+end
+
+-- MTAR-21 upgrade (calibr)
+function mtar21_in_slot(first_speaker, second_speaker)
+	local mtar21 = db.actor:item_in_slot(2)
+
+	if mtar21 and (mtar21:section() == "wpn_mtar21" or mtar21:section() == "wpn_mtar21_m1") then
+		return true
+	else
+		return false
+	end
+end
+
+function mtar21_can_upgrade(first_speaker, second_speaker)
+	local mtar21 = db.actor:item_in_slot(2)
+
+	if mtar21 and (mtar21:section() == "wpn_mtar21" or mtar21:section() == "wpn_mtar21_m1") then
+		if not sztalker_weapon.get_scope_flag(mtar21) and not sztalker_weapon.get_silencer_flag(mtar21) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function mtar21_can_not_upgrade(first_speaker, second_speaker)
+	return not mtar21_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_mtar21(first_speaker, second_speaker)
+	local mtar21 = db.actor:item_in_slot(2)
+
+	if mtar21 and (mtar21:section() == "wpn_mtar21" or mtar21:section() == "wpn_mtar21_m1") then
+		if not sztalker_weapon.get_scope_flag(mtar21) and not sztalker_weapon.get_silencer_flag(mtar21) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if mtar21:section() == "wpn_mtar21" then
+				dialogs.relocate_item_section(trader, "wpn_mtar21", "out")
+				dialogs.relocate_item_section(actor, "wpn_mtar21_m1", "in")
+			elseif mtar21:section() == "wpn_mtar21_m1" then
+				dialogs.relocate_item_section(trader, "wpn_mtar21_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_mtar21", "in")
+			end
+		end
+	end
+end
+
+-- SIG-220 upgrade (calibr)
+function sig220_in_slot(first_speaker, second_speaker)
+	local sig220 = db.actor:item_in_slot(1)
+
+	if sig220 and (sig220:section() == "wpn_sig220" or sig220:section() == "wpn_sig220_m1" 
+	or sig220:section() == "wpn_cz52" or sig220:section() == "wpn_cz52_m1"
+	or sig220:section() == "wpn_vz61" or sig220:section() == "wpn_vz61_m1"
+	or sig220:section() == "wpn_ppk" or sig220:section() == "wpn_ppk_m1") then
+		return true
+	else
+		return false
+	end
+end
+
+function sig220_can_upgrade(first_speaker, second_speaker)
+	local sig220 = db.actor:item_in_slot(1)
+
+	if sig220 and (sig220:section() == "wpn_sig220" or sig220:section() == "wpn_sig220_m1" 
+	or sig220:section() == "wpn_cz52" or sig220:section() == "wpn_cz52_m1"
+	or sig220:section() == "wpn_vz61" or sig220:section() == "wpn_vz61_m1"
+	or sig220:section() == "wpn_ppk" or sig220:section() == "wpn_ppk_m1") then
+		if not sztalker_weapon.get_scope_flag(sig220) and not sztalker_weapon.get_silencer_flag(sig220) then
+			return true
+		else
+			return false
+		end
+	else
+		return false
+	end
+end
+
+function sig220_can_not_upgrade(first_speaker, second_speaker)
+	return not sig220_can_upgrade(first_speaker, second_speaker)
+end
+
+function upgrade_sig220(first_speaker, second_speaker)
+	local sig220 = db.actor:item_in_slot(1)
+
+	if sig220 and (sig220:section() == "wpn_sig220" or sig220:section() == "wpn_sig220_m1" 
+	or sig220:section() == "wpn_cz52" or sig220:section() == "wpn_cz52_m1"
+	or sig220:section() == "wpn_vz61" or sig220:section() == "wpn_vz61_m1"
+	or sig220:section() == "wpn_ppk" or sig220:section() == "wpn_ppk_m1") then
+		if not sztalker_weapon.get_scope_flag(sig220) and not sztalker_weapon.get_silencer_flag(sig220) then
+			local actor = who_is_actor(first_speaker, second_speaker)
+			local trader = who_is_npc(first_speaker, second_speaker)
+
+			if sig220:section() == "wpn_sig220" then
+				dialogs.relocate_item_section(trader, "wpn_sig220", "out")
+				dialogs.relocate_item_section(actor, "wpn_sig220_m1", "in")
+			elseif sig220:section() == "wpn_sig220_m1" then
+				dialogs.relocate_item_section(trader, "wpn_sig220_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_sig220", "in")
+			elseif sig220:section() == "wpn_cz52" then
+				dialogs.relocate_item_section(trader, "wpn_cz52", "out")
+				dialogs.relocate_item_section(actor, "wpn_cz52_m1", "in")
+			elseif sig220:section() == "wpn_cz52_m1" then
+				dialogs.relocate_item_section(trader, "wpn_cz52_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_cz52", "in")
+			elseif sig220:section() == "wpn_vz61" then
+				dialogs.relocate_item_section(trader, "wpn_vz61", "out")
+				dialogs.relocate_item_section(actor, "wpn_vz61_m1", "in")
+			elseif sig220:section() == "wpn_vz61_m1" then
+				dialogs.relocate_item_section(trader, "wpn_vz61_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_vz61", "in")
+			elseif sig220:section() == "wpn_ppk" then
+				dialogs.relocate_item_section(trader, "wpn_ppk", "out")
+				dialogs.relocate_item_section(actor, "wpn_ppk_m1", "in")
+			elseif sig220:section() == "wpn_ppk_m1" then
+				dialogs.relocate_item_section(trader, "wpn_ppk_m1", "out")
+				dialogs.relocate_item_section(actor, "wpn_ppk", "in")
+			end
+		end
+	end
+end

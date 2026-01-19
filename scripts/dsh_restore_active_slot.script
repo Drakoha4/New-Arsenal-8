@@ -1,0 +1,18 @@
+function attach(sm)
+	sm:subscribe({signal = "on_first_update", fun = this.on_first_update})
+	sm:subscribe({signal = "on_save", fun = this.on_save})
+end
+
+function on_first_update()
+	-- Восстанавливаем активный слот
+	local loaded_slot = jr_xvars.get_value_safe("store_slot")
+	local check_slot = db.actor:active_slot()
+	if loaded_slot and check_slot ~= loaded_slot then
+		db.actor:activate_slot(loaded_slot)
+	end
+end
+
+function on_save()
+	-- Запоминаем активный слот
+	jr_xvars.set_value("store_slot", db.actor:active_slot())
+end

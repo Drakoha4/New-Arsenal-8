@@ -1,0 +1,397 @@
+---------------------------------------------------------------------------------------------
+-- Sak's Off_Corpses. Переработано под Новый Арсенал - Phorumer
+---------------------------------------------------------------------------------------------
+
+--схема удаления трупов
+local summ_corpses = 25 --общее допустимое число трупов на всех локациях (не включая СИД)
+local tabl_corpses = {}
+local tabl_corpses_9510 = {}
+
+--плюс схема удаления бесхозного оружия
+local summ_weapons = 35 --общее допустимое число бесхозного оружия на всех локациях.
+local tabl_weapons = {}
+
+local dist_from_weapons_to_trup = 2 --расстояние от трупа, свыше которого считается оружие.
+
+function is_deadman(object)
+	local id = get_clsid (object)
+	if id == clsid.script_stalker and not object:alive() then
+		return true
+	end
+	return false
+end
+
+function on_before_corpse_release(obj)
+	if obj then
+		for a = 1, level.map_has_object_spot(obj.id), 1 do
+			level.map_remove_object_spot(obj.id)
+		end
+	end
+end
+
+local unique_wpn_names = {
+    ["esc_wpn_colt_m1"] = true,
+    ["esc_wpn_ak74u"] = true,
+    ["esc_wpn_pm"] = true,
+    ["esc_wpn_bm16"] = true,
+    ["aes_wpn_abakan"] = true,
+    ["aes_grenade_f_0001"] = true,
+    ["aes_grenade_f_0000"] = true,
+    ["aes_grenade_f_0002"] = true,
+    ["aes_grenade_f_0003"] = true,
+    ["aes_wpn_rpg7"] = true,
+    ["dar_wpn_ak74"] = true,
+    ["dar_wpn_rpg7"] = true,
+    ["gar_grenade_f_0000"] = true,
+    ["gar_grenade_f_0001"] = true,
+    ["val_wpn_ak74u"] = true,
+    ["val_wpn_ak74u_0000"] = true,
+    ["val_wpn_ak74u_0001"] = true,
+    ["val_wpn_mp5"] = true,
+    ["val_wpn_mp5_0000"] = true,
+    ["val_wpn_rpg_0000"] = true,
+    ["val_wpn_abakan"] = true,
+    ["yan_grenade_rgd5"] = true,
+    ["mil_grenade_f_0016"] = true,
+    ["mil_grenade_f_0017"] = true,
+    ["mil_grenade_f_0018"] = true,
+    ["mil_grenade_f_0019"] = true,
+    ["mil_grenade_rgd5"] = true,
+    ["mil_grenade_rgd_0000"] = true,
+    ["mil_wpn_rg-6"] = true,
+    ["mil_wpn_lr_0000"] = true,
+    ["mil_wpn_pm_0000"] = true,
+    ["mil_wpn_ak74u"] = true,
+    ["mil_wpn_ak0001"] = true,
+    ["mil_wpn_ak0002"] = true,
+    ["mil_wpn_bm16"] = true,
+    ["mil_wpn_pm"] = true,
+    ["mil_wpn_abakan"] = true,
+    ["mil_wpn_lr_0002"] = true,
+    ["mil_wpn_lr_0003"] = true,
+    ["mil_wpn_lr_0004"] = true,
+    ["mil_wpn_lr300_m1"] = true,
+    ["kat_wpn_ak74u"] = true,
+    ["level_prefix_wpn_groza"] = true,
+    ["bun_grenade_f1_0001"] = true,
+    ["bun_grenade_f1_0005"] = true,
+    ["bun_grenade_f1_0006"] = true,
+    ["bun_grenade_f1_0007"] = true,
+    ["bun_grenade_f1_0008"] = true,
+    ["aver_wpn_desert_eagle"] = true,
+    ["mar_wpn_ak74"] = true,
+    ["mar_wpn_ak74u"] = true,
+    ["mar_wpn_ak74u_0000"] = true,
+    ["mar_wpn_ak74u_0001"] = true,
+    ["predbannik_wpn_bm16_0002"] = true,
+    ["predbannik_wpn_sig220"] = true,
+    ["predbannik_wpn_svd_m1"] = true,
+    ["ds_wpn_val"] = true,
+    ["jupiter_wpn_fn2000"] = true,
+    ["warlab_wpn_machete"] = true
+}
+
+function get_unique_npc()
+    local l = {}
+
+    function append(n, i)
+        for v=1, #n do
+            l[n[v]] = i
+        end
+    end
+
+    append(
+    { "agr_ratcatcher" },
+    { "freeplay" })
+    append(
+    { "esc_stalker_corpse" },
+    { "esc_tutorial_secret_place" })
+    append(
+    { "esc_stalker_corps1","esc_stalker_corps1_0000","esc_stalker_corps1_0001","esc_trup_bratka","esc_trup_scene","esc_stalker_0000" },
+    { "garbage_meetstalker_start" })
+    append(
+    { "esc_stalker" },
+    { "esc_tutorial_secret" })
+    append(
+    { "esc_tutorial_dead_novice" },
+    { "esc_find_railroad_passage_find_stalker" })
+    append(
+    { "aes_stalker_0000","aes_stalker" },
+    { "freeplay" })
+    append(
+    { "dar_stalker0000","dar_stalker0001","dar_stalker","dar_stalker0000_0000" },
+    { "bar_darklab_document_done" })
+    append(
+    { "gar_stalker_0000","gar_stalker_0001","gar_stalker_0002","gar_stalker_0003","gar_stalker_0004","gar_stalker_0005" },
+    { "gar_bandit_leader_dead" })
+    append(
+    { "agr_stalker_0000","agr_stalker_0001","agr_stalker_0002","agr_stalker_0003","agr_stalker_0004","agr_stalker_0005","kat_bandit_0006" },
+    { "agr_gunslinger_flash_have" })
+    append(
+    { "val_sos_dead1","val_sos_dead2" },
+    { "val_sos_actor_near_wounded" })
+    append(
+    { "val_escort_bandit1_dead","val_escort_bandit2_dead","val_lager_bandit16_0000" },
+    { "val_escort_scene_end" })
+    append(
+    { "bar_ecolog_crush_dead","bar_ecolog_crush_dead_0000","bar_ecolog_crush_dead_0001","bar_ecolog_crush_dead_0002","bar_ecolog_crush_dead_0003" },
+    { "yan_kill_brain_done" })
+    append(
+    { "rostok_stalker" },
+    { "rostok_tunel_gordon_diary" })
+    append(
+    { "bar_stalker" },
+    { "yan_kill_brain_done" })
+    append(
+    { "rostok_dead_stalker_01","rostok_dead_stalker_03","rostok_dead_stalker_02","rostok_dead_stalker_0000" },
+    { "yan_kill_brain_done" })
+    append(
+    { "yan_stalker" },
+    { "yan_kill_brain_done" })
+    append(
+    { "mil_stalker_0004","mil_stalker_0001","mil_stalker_0002","mil_stalker","mil_stalker_0000" },
+    { "new_radar_level_changers" })
+    append(
+    { "rad_stalker_dead","rad_stalker_0005_dead","rad_stalker_0006_dead_scientist","rad_stalker_0007_dead_scientist","rad_stalker_0008_dead_scientist" },
+    { "pri_helicopters_start" })
+    append(
+    { "sim_stalker_fraer" },
+    { "swamp_quest_find" })
+    append(
+    { "esc_vagon_wounded" },
+    { "tutorial_end" })
+    append(
+    { "esc_shustryi" },
+    { "tutorial_end" })
+    append(
+    { "esc_fox" },
+    { "agr_gunslinger_flash_have" })
+    append(
+    { "esc_provodnik" },
+    { "freeplay" })
+    append(
+    { "gar_seryi" },
+    { "agr_gunslinger_flash_have" })
+    append(
+    { "gar_dolg_blokpost_4" },
+    { "bar_darklab_document_done" })
+    append(
+    { "gar_stalker" },
+    { "garbage_quest_find" })
+    append(
+    { "val_lager_bandits_borov" },
+    { "bar_darklab_document_done" })
+    append(
+    { "agr_krot" },
+    { "agr_gunslinger_flash_have" })
+    append(
+    { "bar_ecolog_professor" },
+    { "yan_kill_brain_done" })
+    append(
+    { "yan_scientist_help" },
+    { "yan_kill_brain_done" })
+    append(
+    { "yantar_semenov" },
+    { "yan_kill_brain_done" })
+    append(
+    { "yantar_dead_scientist_01" },
+    { "yan_find_vasilyev_end" })
+    append(
+    { "x16_stalker_ghost" },
+    { "bar_x16_documents_done","brainlab_outfit_stalker_m1_found" })
+    append(
+    { "yan_specnaz_dead" },
+    { "yantar_outfit_specnaz_m1_found" })
+    append(
+    { "mil_stalker0012" },
+    { "mil_max_flash_get" })
+    append(
+    { "peshera_stalker" },
+    { "peshera_quest_find" })
+    append(
+    { "ucheniy_german" },
+    { "warlab_floppy_quest_done" })
+    append(
+    { "deda_zombik" },
+    { "lost_village_kubik_rubik_done" })
+    append(
+    { "lesnik_fedor" },
+    { "red_forest_liker_done" })
+    append(
+    { "zaton_barman" },
+    { "zat_mucis_disk_done" })
+    append(
+    { "zaton_trader" },
+    { "pri_monolith_decoder_got" })
+    append(
+    { "jup_dead_quest_stalker" },
+    { "jupiter_detector_quest_done" })
+    append(
+    { "jup_dead_quest_ecolog" },
+    { "jupiter_notebook_quest_done" })
+    append(
+    { "jup_dead_quest_freedom" },
+    { "jupiter_gavaec_quest_done" })
+    append(
+    { "pri_detsad_monolit_commander" },
+    { "pri2_key_quest_done" })
+    append(
+    { "red_forest_dead_quest_stalker" },
+    { "red_forest_explosive_charge_have" })
+    append(
+    { "sim_stalker_mutniy" },
+    { "zat_mucis_disk_done" })
+    append(
+    { "cit_stalker_bandit_barman" },
+    { "bar_container_green_gain","hr_cit_doctors_key_quest_have" })
+    append(
+    { "ds_oxot_dolg_predatel" },
+    { "ds_predatel_card_have" })
+    append(
+    { "aes2_ecolog_zob" },
+    { "aes_diplomat_quest_have" })
+
+    return l
+end
+
+local unique_npc_map = get_unique_npc()
+
+function does_not_have_any_info(infos)
+    for i=1, #infos do
+        if not has_alife_info(infos[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+function off_corpses()
+
+	local actor_gv = game_graph():vertex( alife():actor().m_game_vertex_id )
+	local actor_level_id = actor_gv:level_id()
+    
+	for id, obj in alife():objects() do
+		if id > 0 and obj then
+
+			if is_deadman(obj) then
+    			local npc_name = obj:name()
+
+                local info_p = unique_npc_map[npc_name]
+				if info_p and does_not_have_any_info(info_p) then
+				    table.insert(tabl_corpses_9510, obj)
+				else
+                    local obj_level_id = game_graph():vertex( obj.m_game_vertex_id ):level_id()
+                    if obj_level_id ~= actor_level_id then
+				        table.insert(tabl_corpses, obj)
+                    end
+				end
+			end
+
+    	    local wpn_name = obj:name()
+    	    local wpn_section = obj:section_name()
+
+			if (obj.parent_id and obj.parent_id == 65535 
+			    and not unique_wpn_names[wpn_name] 
+			    and not jr_protected_items.quest_section[wpn_section]) then
+
+				if string.find(obj:name(),"wpn_")
+				    or string.find(obj:name(),"grenade_")
+				then
+                    local obj_level_id = game_graph():vertex( obj.m_game_vertex_id ):level_id()
+                    if obj_level_id ~= actor_level_id then
+				        table.insert(tabl_weapons, obj)
+                    end
+				end
+			end
+		end
+	end
+
+	if table.getn(tabl_corpses) > summ_corpses then
+		table.sort(tabl_corpses, max_comp)
+
+		local b = table.getn(tabl_corpses)
+		while b > summ_corpses do
+			local corps = tabl_corpses[b]
+			-- КРИТИЧЕСКАЯ ПРОВЕРКА: Убеждаемся, что объект всё ещё существует в памяти ALife
+			if corps and corps.id and alife():object(corps.id) then
+				if not quest_item_found(corps) then
+					on_before_corpse_release(corps)
+					--log1("SC corpse remove name=" .. corps:name())
+					alife():release(corps)
+					table.remove(tabl_corpses, b)
+				end
+			else
+				-- Если объекта уже нет, просто удаляем запись из таблицы
+				-- log3("SC: Объект уже удален, очистка из таблицы. Индекс: " .. tostring(b))
+				table.remove(tabl_corpses, b)
+			end
+			b = b - 1
+		end
+	end
+
+	if table.getn(tabl_weapons) > summ_weapons then
+		table.sort(tabl_weapons, max_comp)
+
+		local twa = table.getn(tabl_weapons)
+		while twa > summ_weapons do
+			local wpn = tabl_weapons[twa]
+			-- КРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ: Проверяем, существует ли объект
+			if wpn and wpn.id and alife():object(wpn.id) then
+				if (get_dist_to_trup_9510(wpn) and get_dist_to_trup(wpn)) then
+					--log1("SC weapon remove name=" .. wpn:name())
+					alife():release(wpn)
+					table.remove(tabl_weapons, twa)
+				end
+			else
+				-- Если объекта уже нет, просто удаляем запись из таблицы
+				-- log3("SC: Оружие уже удалено, очистка из таблицы. Индекс: " .. tostring(twa))
+				table.remove(tabl_weapons, twa)
+			end
+			twa = twa - 1
+		end
+	end
+end
+
+function get_dist_to_trup(wpn)
+	local poswpn = wpn.position
+	for i=1,table.getn(tabl_corpses),1 do
+		local npc = tabl_corpses[i]
+		local posnpc = npc.position
+		if (poswpn:distance_to(posnpc) < dist_from_weapons_to_trup) then
+			return false
+		end
+	end
+	return true
+end
+
+function get_dist_to_trup_9510(wpn)
+	local poswpn = wpn.position
+	for i=1,table.getn(tabl_corpses_9510),1 do
+		local npc = tabl_corpses_9510[i]
+		local posnpc = npc.position
+		if (poswpn:distance_to(posnpc) < dist_from_weapons_to_trup) then
+			return false
+		end
+	end
+	return true
+end
+
+function quest_item_found(corps)
+	for id, item in alife():objects() do
+		if item then
+			if item.parent_id and item.parent_id == corps.id then
+				local item_section = item:section_name()
+				if jr_protected_items.quest_section[item_section] then
+					--log1("Non delible item found: "..item_section)
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function max_comp(i1,i2) -- возвращает true если i1 меньше i2
+	local actorpos = db.actor:position()
+	return i1.position:distance_to(actorpos) < i2.position:distance_to(actorpos)
+end

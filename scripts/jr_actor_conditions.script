@@ -1,0 +1,41 @@
+local def_sprint_factor = get_float("actor", "sprint_koef")
+local def_jump_factor = get_float("actor", "jump_speed")
+local def_run_factor = get_float("actor", "run_coef")
+local def_run_back_factor = get_float("actor", "run_back_coef")
+
+local max_sprint_factor = 3.89
+local max_jump_factor = 11
+
+function attach( sm ) -- для менеджера сигналов
+    sm:subscribe({ signal = "on_first_update", fun = this.on_first_update })
+end
+
+function on_first_update()
+    apply_conds()
+    local sm = ogse_signals.get_mgr()
+    sm:subscribe({ signal = "on_belt_change", fun = this.apply_conds})
+    sm:subscribe({ signal = "on_exo_mode_change", fun = this.apply_conds})
+end
+
+function apply_conds()
+    --log1("apply custom actor conditions")
+
+    if sztalker_cure.exo_power_mode then
+        --log1("jr_actor: exo mode!")
+
+    	set_sprint_factor(1.5)
+    	set_jump_speed(6)
+    	set_run_factor(1)
+    	set_run_back_factor(1)
+    else
+        --log1("jr_actor: standard mode!")
+
+        --log1("additional_speed="..inventory.on_belt_additional("additional_speed"))
+        --log1("additional_jump="..inventory.on_belt_additional("additional_jump"))
+
+        set_sprint_factor(math.clamp(def_sprint_factor + inventory.on_belt_additional("additional_speed"), def_sprint_factor, max_sprint_factor))
+		set_jump_speed(math.clamp(def_jump_factor + inventory.on_belt_additional("additional_jump"), def_jump_factor, max_jump_factor))
+		set_run_factor(def_run_factor)
+		set_run_back_factor(def_run_back_factor)
+    end
+end

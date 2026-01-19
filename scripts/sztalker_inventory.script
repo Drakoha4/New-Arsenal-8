@@ -1,0 +1,268 @@
+------------------------------------------------------------------------------
+--   New Arsenal inventory script, mostly based on dsh and ogse functions   --
+------------------------------------------------------------------------------
+
+function get_wpn_info( wpn, skip_cond )
+	local info = {}
+	local gl_status, has_gl = 0, false
+
+    -- для случая штык ножа и прочего
+	if sztalker_weapon.get_grenade_launcher_status(wpn) == 2 and sztalker_weapon.get_grenade_launcher_flag(wpn) then
+		gl_status = 1
+	end
+
+	if wpn:is_weapon_gl() then
+		has_gl = (sztalker_weapon.get_grenade_launcher_status(wpn) == 1 or gl_status == 1)
+	end
+
+    --log1("wpn:is_weapon_gl() " .. tostring(wpn:is_weapon_gl())  .. " get_grenade_launcher_status: " .. sztalker_weapon.get_grenade_launcher_status(wpn))
+    --log1("wpn:section() " .. wpn:section()  .. " has_gl: " .. tostring(has_gl))
+
+	if has_gl and sztalker_weapon.get_gl_mode( wpn ) then
+		local hidden_t = sztalker_weapon.get_hidden_ammo_type( wpn )
+		local hidden_n = wpn:get_ammo_in_magazine2()
+		table.insert( info, hidden_t )
+		table.insert( info, hidden_n )
+		local cur_t = sztalker_weapon.get_active_ammo_type( wpn )
+		table.insert( info, cur_t )
+		local cur_n = wpn:get_ammo_in_magazine()
+		table.insert( info, cur_n )
+	else
+		local cur_t = sztalker_weapon.get_active_ammo_type( wpn )
+		table.insert( info, cur_t )
+		local cur_n = wpn:get_ammo_in_magazine()
+		table.insert( info, cur_n )
+		if has_gl then
+			local hidden_t = sztalker_weapon.get_hidden_ammo_type( wpn )
+			local hidden_n = wpn:get_ammo_in_magazine2()
+			table.insert( info, hidden_t )
+			table.insert( info, hidden_n )
+		else
+			table.insert( info, 0 )
+			table.insert( info, 0 )
+		end
+	end
+
+	local scope_status = 0
+	if sztalker_weapon.get_scope_status(wpn) == 2 and sztalker_weapon.get_scope_flag(wpn) then
+		scope_status = 1
+	end
+
+	local silencer_status = 0
+	if sztalker_weapon.get_silencer_status( wpn ) == 2 and sztalker_weapon.get_silencer_flag( wpn ) then
+	    silencer_status = 1
+	end
+
+	local grip_status = 0
+	if sztalker_weapon.get_grip_flag( wpn ) then
+    	grip_status = 1
+	end
+
+	local magazine_status = 0
+	if sztalker_weapon.get_magazine_flag( wpn ) then
+    	magazine_status = 1
+	end
+
+	local scope_mount_status = 0
+	if sztalker_weapon.get_scope_mount_flag( wpn ) then
+    	scope_mount_status = 1
+	end
+
+	table.insert( info, scope_status )
+	table.insert( info, gl_status )
+	table.insert( info, silencer_status )
+	table.insert( info, grip_status )
+	table.insert( info, magazine_status )
+	table.insert( info, scope_mount_status )
+
+	table.insert( info, skip_cond and 0 or wpn:condition() )
+	table.insert( info, sztalker_weapon.get_current_firemode(wpn) )
+
+	return table.concat( info, "," )
+end
+
+function parse_weapon_info_str( info_str )
+	local ammo1_t
+	    , ammo1_n
+	    , ammo2_t
+	    , ammo2_n
+	    , scope
+	    , gl
+	    , silencer
+	    , grip
+	    , magazine
+	    , scope_mount
+        , condition
+        , current_firemode
+	= unpack( split_comma_separated_list( info_str ) )
+
+	ammo1_t = tonumber( ammo1_t )
+	ammo1_n = tonumber( ammo1_n )
+	ammo2_t = tonumber( ammo2_t )
+	ammo2_n = tonumber( ammo2_n )
+
+	condition = tonumber( condition )
+	current_firemode = tonumber( current_firemode )
+
+	if scope  == "1" then
+		scope = true
+	else
+		scope = false
+	end
+
+	if gl == "1" then
+		gl = true
+	else
+		gl = false
+	end
+
+	if silencer == "1" then
+		silencer = true
+	else
+		silencer = false
+	end
+
+	if grip == "1" then
+		grip = true
+	else
+		grip = false
+	end
+
+	if magazine == "1" then
+		magazine = true
+	else
+		magazine = false
+	end
+
+	if scope_mount == "1" then
+		scope_mount = true
+	else
+		scope_mount = false
+	end
+
+	return ammo1_t, ammo1_n, ammo2_t, ammo2_n, scope, gl, silencer, grip, magazine, scope_mount, condition, current_firemode
+end
+
+function spawn_weapon_in_inv( sect, info_str, who, override )
+	if not who then
+		who = db.actor
+	end
+
+	local ammo1_t
+	    , ammo1_n
+	    , ammo2_t
+	    , ammo2_n
+	    , scope
+	    , gl
+	    , silencer
+	    , grip
+	    , magazine
+	    , scope_mount
+        , condition
+        , current_firemode
+	= parse_weapon_info_str( info_str )
+
+	if override then
+		if override.scope ~= nil then
+			scope = override.scope
+		end
+		if override.silencer ~= nil then
+			silencer = override.silencer
+		end
+	end
+
+	if ammo1_t > 10 then
+		ammo1_t = 0
+	end
+	if ammo1_n > 1000 then
+		ammo1_n = 0
+	end
+
+	local addons = flags8():zero()
+    addons:set( sztalker_weapon.addons_flags.scope,       scope       )
+    addons:set( sztalker_weapon.addons_flags.gl,          gl          )
+    addons:set( sztalker_weapon.addons_flags.silencer,    silencer    )
+    addons:set( sztalker_weapon.addons_flags.grip,        grip        )
+    addons:set( sztalker_weapon.addons_flags.magazine,    magazine    )
+    addons:set( sztalker_weapon.addons_flags.scope_mount, scope_mount )
+
+    --log1("spawn addons " .. addons)
+
+	local modified_params = {}
+
+	modified_params.addon_flags      = addons
+	modified_params.ammo_type        = ammo1_t
+	modified_params.ammo_elapsed     = ammo1_n
+	modified_params.ammo_type_2      = ammo2_t
+	modified_params.ammo_elapsed_2   = ammo2_n
+
+	modified_params.condition        = condition
+	modified_params.current_firemode = current_firemode
+
+	se_item.modified_params = modified_params
+
+    local auto_unload_magazines = bind_stalker.auto_unload_magazines
+    bind_stalker.auto_unload_magazines = false
+
+	local s_new_weapon = spawn_item_in_inv( sect, who )
+
+    local sm_slot = {
+        signal = "on_take",
+        fun = function( obj, sobj )
+            if obj:id() == s_new_weapon.id then
+                --log1("on_take for new wpn")
+                ogse_signals.get_mgr():unsubscribe_current()
+                bind_stalker.auto_unload_magazines = auto_unload_magazines
+            end
+        end
+    }
+    ogse_signals.get_mgr():subscribe( sm_slot )
+
+	return s_new_weapon
+end
+
+function spawn_item_in_inv( sect, who )
+	if not who then
+		who = db.actor
+	end
+	local pos, lvid, gvid, id
+	if type( who.id ) == "function" then
+		pos, lvid, gvid, id = who:position(), who:level_vertex_id(), who:game_vertex_id(), who:id()
+	else
+		pos, lvid, gvid, id = who.position, who.m_level_vertex_id, who.m_game_vertex_id, who.id
+	end
+    --log1("spawn_item_in_inv sect " .. sect)
+	return alife():create( sect, pos, lvid, gvid, id )
+end
+
+function remove_item_from_inventory( remove_item, npc )
+	if npc == nil then
+		npc = db.actor
+	end
+
+	if remove_item ~= nil then
+		npc:mark_item_dropped(remove_item)
+		local sobj = alife():object(remove_item:id())
+		if sobj then
+			alife():release(sobj)
+			return true
+		else
+			return false
+		end
+	end
+	return false
+end
+
+-- Удаляем объект из игры
+function remove_item(item_to_remove)
+	if item_to_remove then
+		local sobj = alife():object(item_to_remove:id())
+		if sobj then
+			alife():release(sobj, true)
+			return true
+		else
+			return false
+		end
+	end
+	return false
+end

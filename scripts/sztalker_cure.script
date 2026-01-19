@@ -1,0 +1,106 @@
+function attach( sm )
+  sm:subscribe({ signal = "on_key_down",       fun = this.on_key_down})
+  sm:subscribe({ signal = "on_first_update",   fun = this.on_first_update })
+  sm:subscribe({ signal = "on_drop",		   fun = this.chek_drop })
+  sm:subscribe({ signal = "on_item_to_ruck",   fun = this.chek_drop })
+  sm:subscribe({ signal = "on_item_to_slot",   fun = this.on_item_to_slot })
+end
+
+exo_power_mode = false
+
+local last_armor_id	= 0
+
+function on_first_update()
+    local mode = jr_xvars.get_value_safe( "sztalker_cure.exo_power_mode" ) or false
+    if mode and db.actor:item_in_slot(6)then
+    	exo_power_mode = not exo_power_mode
+    	reinit_actor_armor()
+    end
+end 
+
+function on_key_down(key, bind)
+	if bind ~= key_bindings.kNA_EXO_FUNC
+	        or level.main_input_receiver()
+	        or not db.actor:alive() then
+	    return
+	end  
+
+    if not db.actor:item_in_slot(6) then
+    	return
+    end
+
+	exo_power_mode = not exo_power_mode
+	reinit_actor_armor()
+end
+
+function on_item_to_slot(obj)
+	if obj:is_outfit() then
+		last_armor_id = obj:id()
+	end
+end
+
+function chek_drop(obj)
+	if obj:is_outfit() and obj:id() == last_armor_id then
+		last_armor_id = 0
+    	exo_power_mode = false
+    	reinit_actor_armor(obj)
+        update_inventory_window()
+	end
+end
+
+function reinit_actor_armor(obj)
+	local actor_armor = db.actor:item_in_slot(6)
+
+	if actor_armor then
+        if not (string.find(actor_armor:section(), "exo_") or actor_armor:section() == "military_outfit_m1") then
+            exo_power_mode = false
+            return
+        end
+
+		local aiw1 = get_float(actor_armor:section(), "additional_inventory_weight")
+		local aiw2 = get_float(actor_armor:section(), "additional_inventory_weight2")
+
+		if exo_power_mode then
+            --log1("start exo_power_mode")
+
+			set_outfit_additional_inventory_weight(actor_armor, aiw1 * 2)
+			set_outfit_additional_inventory_weight2(actor_armor, aiw2 * 2)
+
+			news_manager.hud_msg(game.translate_string("exo_in_power_mode"))
+			sound_object("device\\power_switch"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+		else
+            --log1("stop exo_power_mode")
+
+			set_outfit_additional_inventory_weight(actor_armor, aiw1)
+			set_outfit_additional_inventory_weight2(actor_armor, aiw2)
+
+			news_manager.hud_msg(game.translate_string("exo_in_combat_mode"))
+			sound_object("device\\power_switch"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+		end
+	else
+		exo_power_mode = false
+
+        --log1("disable exo_power_mode")
+
+        if obj then
+            -- restore params of dropped outfit
+		    local aiw1 = get_float(obj:section(), "additional_inventory_weight")
+		    local aiw2 = get_float(obj:section(), "additional_inventory_weight2")
+
+			set_outfit_additional_inventory_weight(obj, aiw1)
+			set_outfit_additional_inventory_weight2(obj, aiw2)
+        end
+	end
+
+    jr_xvars.set_value( "sztalker_cure.exo_power_mode", exo_power_mode )
+
+    ogse_signals.get_mgr():call( "on_exo_mode_change" )
+end
+
+function set_outfit_additional_inventory_weight( obj, val )
+    obj:set_additional_max_walk_weight( val )
+end
+
+function set_outfit_additional_inventory_weight2( obj, val )
+    obj:set_additional_max_weight( val )
+end

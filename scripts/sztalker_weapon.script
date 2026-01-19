@@ -1,0 +1,1471 @@
+-------------------------------------------------------------------------------------------------------------
+-- New Arsenal weapon manager. Based on ogse_wpn_utils.script by Malandrinus, Dusty79 (c) OGS Evolution Team
+-------------------------------------------------------------------------------------------------------------
+function attach( sm )
+  sm:subscribe({ signal = "on_actor_weapon_switch_gl", fun = this.on_actor_weapon_switch_gl })
+  sm:subscribe({ signal = "on_actor_weapon_zoom_in", fun = this.on_actor_weapon_zoom_in })
+  sm:subscribe({ signal = "on_actor_weapon_zoom_out", fun = this.on_actor_weapon_zoom_out })
+  sm:subscribe({ signal = "on_item_to_slot", fun = this.on_item_to_slot })
+  sm:subscribe({ signal = "on_spawn", fun = this.on_spawn })
+end
+
+local zoom_t = false
+local current_scope1, current_scope2, current_scope4
+
+function on_actor_weapon_switch_gl(wpn)
+    if wpn then
+        --log1("on_actor_weapon_switch_gl")
+        local binder = wpn:binded_object()
+        if binder and binder[ "update_cycle_fast" ] then
+            binder.update_cycle_fast = 1
+            binder.update_cycle = 1
+        end
+    end
+end
+
+function on_actor_weapon_zoom_in()
+	--log1("on_actor_weapon_zoom_in")
+	local wpn = db.actor:active_item()
+	if wpn then
+ 		zoom_t = sztalker_timer.wait_condition(function() return is_aiming_complete(wpn) end, function()
+		night_visor_scope_on(wpn)
+		zoom_t = nil
+		end)
+
+        	local wpn_section = wpn:section()
+    		local dual_scope_zoom = get_bool(wpn_section, "dual_scope_zoom", false)
+    		if dual_scope_zoom then
+            		--log1("dual_scope_zoom");
+    			local dual_iron_zoom_factor = get_float(wpn_section, "scope_zoom_factor")
+
+    			if get_scope_flag(wpn) then
+    		    		local binder = wpn:binded_object()
+    				if binder and binder.enable_dual_zoom and not get_grenade_launcher_flag(wpn) then
+					set_forced_notex_scope(wpn, true)
+					set_scope_zoom_factor (wpn, dual_iron_zoom_factor)
+					set_current_zoom_factor (wpn, dual_iron_zoom_factor)
+    				end
+    			end
+    		end
+
+	end
+end
+
+function on_actor_weapon_zoom_out()
+    --log1("on_actor_weapon_zoom_out")
+	if zoom_t then
+		zoom_t:stop()
+	end
+
+	local wpn = db.actor:active_item()
+    if wpn then
+        night_visor_scope_off(wpn)
+    end
+end
+
+function on_item_to_slot(wpn)
+    --log1("on_item_to_slot")
+    local dd = jr_na_config.get().player.duplet_default
+    if dd and get_clsid(wpn) == clsid.wpn_bm16_s and not wpn:get_weapon_sg().is_duplet_enabled then
+        wpn:get_weapon_sg():switch_duplet()
+        return
+    end
+end
+
+function on_spawn()
+
+end
+
+function bind( obj )
+	obj:bind_object( wpn_binder( obj ) )
+end
+
+function get_gl_mode(wpn)
+	-- если оружие не типа "ствол с подствольником", то смысла проверять нет.
+	return wpn:is_weapon_gl() and wpn:get_gl_mode()
+end
+
+addons_flags = {
+	scope       = 1,
+	gl          = 2,
+	silencer    = 4,
+	grip        = 8,
+	magazine    = 16,
+	scope_mount = 32,
+
+    forced_notex_scope = 128
+}
+
+-- для получения флагов установленных аддонов
+-- комплектом
+function get_addon_flags(wpn) return wpn:get_addon_flags() end
+-- прицел
+function get_scope_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.scope) ~= 0 end
+-- подствольник
+function get_grenade_launcher_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.gl) ~= 0 end
+-- глушитель
+function get_silencer_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.silencer) ~= 0 end
+-- рукоять
+function get_grip_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.grip) ~= 0 end
+-- магазин
+function get_magazine_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.magazine) ~= 0 end
+-- планка для прицелов
+function get_scope_mount_flag(wpn) return bit_and(wpn:get_addon_flags(), addons_flags.scope_mount) ~= 0 end
+
+-- индекс типа патронов для текущего типа зарядов
+function get_active_ammo_type( wpn )
+  return wpn:get_ammo_type()
+end
+
+-- индекс типа патронов для неактивного типа зарядов
+function get_hidden_ammo_type( wpn )
+  return wpn:get_underbarrel_ammo_type()
+end
+
+function get_scope_status(wpn)
+    return wpn:is_weapon() and wpn:get_weapon().scope_status or 0
+end
+
+function has_scope(wpn)
+    local status = get_scope_status(wpn)
+    return status == 1 or status == 2
+end
+
+function get_silencer_status(wpn)
+    return wpn:is_weapon() and wpn:get_weapon().silencer_status or 0
+end
+
+function has_silencer(wpn)
+    local status = get_silencer_status(wpn)
+    return status == 1 or status == 2
+end
+
+function get_grenade_launcher_status(wpn)
+    return wpn:is_weapon() and wpn:get_weapon().grenade_launcher_status or 0
+end
+
+function has_grenade_launcher(wpn)
+    local status = get_grenade_launcher_status(wpn)
+    return status == 1 or status == 2
+end
+
+function set_scope_status(wpn, val)
+	wpn:get_weapon().scope_status = val
+end
+
+function set_silencer_status(wpn, val)
+	wpn:get_weapon().silencer_status = val
+end
+
+function set_grenade_launcher_status(wpn, val)
+	wpn:get_weapon().grenade_launcher_status = val
+end
+
+function add_addon_flags(wpn, flags)
+    ASSERT( wpn:is_weapon(), "[add_addon_flags] not weapon object!" )
+    local old_flags = wpn:get_addon_flags()
+    local new_flags = bit_or( old_flags, flags )
+    wpn:set_addon_flags( new_flags )
+end
+
+function set_addon_flags(wpn, val)
+	ASSERT(wpn:is_weapon(), "[set_addon_flags] not weapon object!")
+	local new_flags = val
+    wpn:set_addon_flags( new_flags )
+end
+
+function get_forced_notex_scope(wpn)
+	ASSERT(wpn:is_weapon(), "[get_forced_notex_scope] not weapon object!")
+	return bit_and(wpn:get_addon_flags(), addons_flags.forced_notex_scope) ~= 0
+end
+
+function set_forced_notex_scope(wpn, force_no_texture)
+	ASSERT(wpn:is_weapon(), "[set_forced_notex_scope] not weapon object!")
+	local flags = wpn:get_addon_flags()
+	local new_flags = force_no_texture
+		and bit_or(flags, addons_flags.forced_notex_scope) -- ставим флажок
+		or  bit_and(flags, bit_not(addons_flags.forced_notex_scope)) -- снимаем флаажок
+	wpn:set_addon_flags(new_flags)
+end
+
+function set_hud_offset(item, offset)
+    -- 1. Проверяем, что объект item существует и имеет нужный метод
+    if not item or not item.set_hud_offset then
+        -- log3("set_hud_offset: объект или метод не найдены")
+        return
+    end
+    
+    -- 2. Проверяем, что offset является корректной таблицей
+    if type(offset) ~= "table" or #offset < 3 then
+        -- log3("set_hud_offset: offset должен быть таблицей с 3 числами")
+        return
+    end
+    
+    -- 3. Проверяем, что все элементы таблицы - числа
+    for i = 1, 3 do
+        if type(offset[i]) ~= "number" then
+            -- log3("set_hud_offset: элемент offset[" .. i .. "] не число")
+            return
+        end
+    end
+    
+    -- 4. Создаём вектор и вызываем метод
+    local vec = vector()
+    vec:set(offset[1], offset[2], offset[3])
+    item:set_hud_offset(vec)
+end
+
+-- 1. Функции, вызывающие методы объектов
+function set_hud_rotate(item, rot)
+    if not item or not item.set_hud_rotate then return end
+    if type(rot) ~= "table" or #rot < 2 then return end
+    local vec = vector2()
+    vec:set(rot[1], rot[2])
+    item:set_hud_rotate(vec)
+end
+
+-- 2. Функции, работающие с get_weapon()
+local function safe_get_weapon(wpn)
+    if not wpn or not wpn.get_weapon then return nil end
+    return wpn:get_weapon()
+end
+
+function set_scope_zoom_factor(wpn, factor)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.scope_zoom_factor = factor end
+end
+
+function get_condition_shot_dec(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.condition_shot_dec or nil
+end
+
+function set_condition_shot_dec(wpn, val)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.condition_shot_dec = val end
+end
+
+function set_time_to_fire(wpn, val)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.time_to_fire = val end
+end
+
+function set_cam_dispersion_inc(wpn, val)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.cam_dispersion_inc = val end
+end
+
+function set_bullet_speed(wpn, val)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.bullet_speed = val end
+end
+
+function set_current_zoom_factor(wpn, factor)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.zoom_factor = factor end
+end
+
+function get_current_zoom_factor(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.zoom_factor or nil
+end
+
+function get_scope_name(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.scope_name or nil
+end
+
+function get_silencer_name(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.silencer_name or nil
+end
+
+function get_grenade_launcher_name(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.grenade_launcher_name or nil
+end
+
+function set_scope_name(wpn, addon_name)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.scope_name = addon_name end
+end
+
+function set_silencer_name(wpn, addon_name)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.silencer_name = addon_name end
+end
+
+function set_grenade_launcher_name(wpn, addon_name)
+    local weapon = safe_get_weapon(wpn)
+    if weapon then weapon.grenade_launcher_name = addon_name end
+end
+
+function is_aiming_complete(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.zoom_rotation_factor == 1 or false
+end
+
+function is_rotating_to_zoom(wpn)
+    local weapon = safe_get_weapon(wpn)
+    return weapon and weapon.zoom_rotation_factor < 1 or false
+end
+
+-- 3. Функции, работающие с get_weapon_m()
+local function safe_get_weapon_m(wpn)
+    if not wpn or not wpn.get_weapon_m then return nil end
+    return wpn:get_weapon_m()
+end
+
+function get_queue_size(wpn)
+    local weapon_m = safe_get_weapon_m(wpn)
+    return weapon_m and weapon_m.queue_size or nil
+end
+
+function set_queue_size(wpn, val)
+    local weapon_m = safe_get_weapon_m(wpn)
+    if weapon_m then weapon_m.queue_size = val end
+end
+
+function get_current_firemode(wpn)
+    local weapon_m = safe_get_weapon_m(wpn)
+    return weapon_m and weapon_m.cur_fire_mode or nil
+end
+
+function set_current_firemode(wpn, val)
+    local weapon_m = safe_get_weapon_m(wpn)
+    if weapon_m then weapon_m.cur_fire_mode = val end
+end
+
+function second_vp_enabled(wpn)
+    return wpn and wpn.get_weapon and wpn:get_weapon() and 
+           wpn:get_weapon().second_vp_enabled and 
+           wpn:get_weapon():second_vp_enabled()
+end
+
+function can_install_addon( wpn, obj )
+	local current_wpn_section = wpn:section()
+	local default_scope = get_string(current_wpn_section, "scope_name", "wpn_addon_scope")
+
+	local scope_section = obj:section();
+
+	for i = 1, 11 do
+		local wpn_scope_name = get_string(current_wpn_section, "scope_name" .. i, default_scope)
+		if scope_section == wpn_scope_name then
+			return wpn_scope_name
+		end
+	end
+	return nil
+end
+
+local scope_to_wpn_prefix = {
+	[ "wpn_addon_lcu" ]     	    = "_lcu",
+	[ "wpn_addon_1p29" ]            = "_1p29",
+	[ "wpn_addon_1p78" ]            = "_1p78",
+	[ "wpn_addon_scope" ]           = "_pso",
+	[ "wpn_addon_scope_ac" ]        = "_ac",
+	[ "wpn_addon_scope_pks" ]       = "_pks",
+	[ "wpn_addon_scope_ekp" ]       = "_ekp",
+	[ "wpn_addon_scope_acog" ]      = "_acog",
+	[ "wpn_addon_scope_cmore" ]     = "_cmore",
+	[ "wpn_addon_scope_eotech" ]    = "_eotech",
+	[ "wpn_addon_scope_zenith" ]    = "_zenith",
+	[ "wpn_addon_scope_po4x34" ]    = "_po4x34",
+	[ "wpn_addon_scope_kobra" ]     = "_kobra",
+	[ "wpn_addon_scope_pso1" ]      = "_pso1",
+	[ "wpn_addon_scope_1pn58" ]     = "_1pn58",
+	[ "wpn_addon_scope_1pn93" ]     = "_1pn93",
+	[ "wpn_addon_scope_pe" ]     	= "_pe",
+	[ "wpn_addon_scope_pu" ]     	= "_pu",
+}
+
+function get_wpn_section_for_scope( wpn, current_scope )
+	local current_wpn_section = wpn:section()
+
+	local default_section = get_string(current_wpn_section, "default_weapon", current_wpn_section)
+	local upgraded_section = get_string(current_wpn_section, "upgraded_weapon")
+	local base_scope_name = get_string(default_section, "scope_name", "wpn_addon_scope")
+
+	local new_section
+	if current_scope ~= base_scope_name and scope_to_wpn_prefix[current_scope] ~= nil then
+		new_section = default_section .. scope_to_wpn_prefix[current_scope]
+	else
+		if upgraded_section ~= nil then
+			new_section = upgraded_section
+		else
+			new_section = default_section
+		end
+	end
+
+	return new_section
+end
+
+function manipulate_addon_for_wpn( obj, wpn, slot )
+	local multiple_scopes = get_bool(wpn:section(), "multiple_scopes", false)
+
+	local default_scope = get_string(wpn:section(), "scope_name", "wpn_addon_scope")
+	local default_silencer = get_string(wpn:section(), "silencer_name", "wpn_addon_silencer")
+	local default_grenade_launcher = get_string(wpn:section(), "grenade_launcher_name", "wpn_addon_grenade_launcher")
+
+	local remove_addons = get_scope_flag(wpn) or get_silencer_flag(wpn) or get_grenade_launcher_flag(wpn)
+	local lastochka1 = sys_ini:line_exist(wpn:section(),"scope_mount_name") and sys_ini:r_string(wpn:section(),"scope_mount_name") == "wpn_addon_lastochka"
+
+	local stick_noz_enabled = get_bool(wpn:section(),"stick_noz_enabled", false)
+	local stick_noz_installed = get_silencer_flag(wpn)
+
+	if obj:section() == "wpn_addon_lastochka" then
+		if lastochka1 then
+			if remove_addons then
+				news_manager.send_tip(db.actor, "ui_st_cannot_install_lastochka", nil, nil, 1000)
+				set_silencer_name(wpn, default_silencer)
+			else
+				set_silencer_name(wpn, "wpn_addon_lastochka")
+			end
+		end
+    elseif obj:is_grenade_launcher() and get_grenade_launcher_status(wpn) == 2 and not get_grenade_launcher_flag(wpn) and obj:section() == default_grenade_launcher then
+        if stick_noz_enabled and stick_noz_installed then
+            news_manager.send_tip(db.actor, "ui_st_cannot_install_grenade_launcher", nil, nil, 1000)
+		    set_grenade_launcher_name(wpn, "wpn_addon_dummy")
+        else
+            set_grenade_launcher_name(wpn, default_grenade_launcher)
+		end
+    elseif obj:is_silencer() and get_silencer_status(wpn) == 2 and not get_silencer_flag(wpn) and obj:section() == default_silencer then
+        if stick_noz_enabled and get_grenade_launcher_flag(wpn) then
+            news_manager.send_tip(db.actor, "ui_st_cannot_install_noz", nil, nil, 1000)
+		    set_silencer_name(wpn, "wpn_addon_dummy")
+        else
+            set_silencer_name(wpn, default_silencer)
+		end
+	elseif obj:is_scope() and get_scope_status(wpn) == 2 then
+		if not get_scope_flag(wpn) and multiple_scopes then
+			local current_scope = can_install_addon(wpn, obj)
+
+            if slot == 2 then
+                current_scope2 = current_scope
+            elseif slot == 4 then
+                current_scope4 = current_scope
+            end
+
+			if current_scope ~= nil then
+				set_scope_name(wpn, current_scope)
+			else
+				set_scope_name(wpn, default_scope)
+			end
+		end
+	else
+		if get_silencer_name(wpn) ~= default_silencer then
+			set_silencer_name(wpn, default_silencer)
+		end
+
+		if get_scope_name(wpn) ~= default_scope then
+			set_scope_name(wpn, default_scope)
+		end
+
+		if get_grenade_launcher_name(wpn) ~= default_grenade_launcher then
+			set_grenade_launcher_name(wpn, default_grenade_launcher)
+		end
+	end
+end
+
+function manipulate_addon( obj )
+	if obj == nil or alife():object(obj:id()) == nil then
+		return
+	end
+
+	if obj:parent() ~= nil and not obj:parent():is_actor() then
+		return
+	end
+
+    --log1("manipulate_addon")
+
+	local wpn1 = db.actor:item_in_slot(1)
+	local wpn2 = db.actor:item_in_slot(2)
+	local wpn4 = db.actor:item_in_slot(4)
+
+	if wpn1 and wpn1:is_weapon_magazined() and get_scope_status(wpn1) == 2 then
+		local multiple_scopes = get_bool(wpn1:section(), "multiple_scopes", false)
+		local default_scope = get_string(wpn1:section(), "scope_name", "wpn_addon_scope")
+
+		if obj:is_scope() then
+			if not get_scope_flag(wpn1) and multiple_scopes then
+				current_scope1 = can_install_addon(wpn1, obj)
+
+				if current_scope1 ~= nil then
+					set_scope_name(wpn1, current_scope1)
+				else
+					set_scope_name(wpn1, default_scope)
+				end
+			end
+		else
+			if get_scope_name(wpn1) ~= default_scope then
+				set_scope_name(wpn1, default_scope)
+			end
+		end
+	end
+
+	if wpn2 and wpn2:is_weapon_magazined() then
+	    manipulate_addon_for_wpn( obj, wpn2, 2)
+	end
+
+	if wpn4 and wpn4:is_weapon_magazined() then
+		manipulate_addon_for_wpn( obj, wpn4, 4)
+	end
+end
+
+function get_stick_noz_weapon( wpn )
+	if wpn == nil then
+		return false
+	end
+
+	local stick_noz_enabled = get_bool(wpn:section(),"stick_noz_enabled", false)
+	local stick_noz_installed = get_silencer_flag(wpn)
+
+	if stick_noz_enabled and stick_noz_installed then
+		return true
+	else
+		return false
+	end
+end
+
+function process_stick_noz_attack( wpn )
+	if not wpn then
+		return
+	end
+
+	if wpn:get_hud_item_state() ~= 0 then
+		return
+	end
+
+    local rq = level.ray_query(
+      device().cam_pos, device().cam_dir, 10, rq_target.rqtBoth, db.actor
+    )
+
+	local res = rq.result
+
+	if not res then
+		return
+	end
+
+	local obj = rq.object
+
+	if not obj then
+		return
+	end
+
+	local dist = rq.range
+	local bone  = rq.element
+	local organic_target = IsStalker(obj) or IsMonster(obj)
+
+	if organic_target then
+		if obj:relation(db.actor) ~= game_object.enemy or not obj:alive() then
+			return
+		end
+	end
+
+	if not organic_target then
+		if obj:clsid() ~= clsid.obj_phys_destroyable then
+			return
+		end
+	end
+
+	if dist < 3 then
+		local h = hit()
+		h.power = 4
+		h.draftsman = db.actor
+		h.type = hit.wound
+		h.direction = vector():set(0,1,0)
+
+		if organic_target and bone then
+			h:bone(obj:get_bone_name(bone))
+		end
+
+		obj:hit(h)
+		wpn:play_hud_animation(sys_ini:r_string(wpn:section().."_hud", "anim_attack"), true)
+		sound_object("weapons\\knife_1"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0)
+	end
+end
+
+--local scope_colored = false
+
+function turn_on_scope_color(scope_section) --Включаем цветокоррекцию.
+--	if scope_colored or not scope_section then
+--	    return  --если уже включено или не получили секцию прицела, то ничего не делаем.
+--	end
+--
+--	local scope_color = get_string_wq( scope_section, "scope_color_sect", "0,0,0,0" )
+--	cmd( "r2_color_grading", scope_color )
+--	scope_colored = true
+end
+
+function turn_off_scope_color() --Выключаем цветокоррекцию.
+--	if not scope_colored then
+--	    return  --Если цветокоррекция уже выключена, то ничего не делаем.
+--	end
+--
+--	cmd( "r2_color_grading", "0,0,0,0" )
+--	scope_colored = false
+end
+
+local night_visor_scope = false
+
+function night_visor_scope_on(wpn)
+    if wpn then
+        --log1("on_actor_weapon_zoom_in")
+
+		local scope_flag = get_scope_flag(wpn)
+		local binder = wpn:binded_object()
+
+        if scope_flag 
+            and zoom_mode()
+            and not (binder and binder[ "enable_dual_zoom" ] and not get_grenade_launcher_flag(wpn)) 
+            and not get_gl_mode(wpn) 
+        then
+            local scope_sect = get_string(wpn:section(), "scope_name" )
+            local night_effect = get_string(scope_sect, "night_effect")
+            if night_effect ~= nil then
+				night_visor_scope = true
+				level.add_pp_effector(night_effect, 1234, true)
+            end
+            turn_on_scope_color(scope_sect)
+        end
+    end
+end
+
+function night_visor_scope_off(wpn)
+    if wpn then
+        if night_visor_scope then
+            --log1("on_actor_weapon_zoom_out")
+            level.add_pp_effector( "nv_off.ppe", 1234, false )
+            night_visor_scope = false
+        end
+        turn_off_scope_color()
+    end
+end
+
+function switch_zoom_mode( wpn )
+	if not wpn then
+		return
+	end
+
+    local binder = wpn:binded_object()
+
+	if wpn:section() == "wpn_g36" or wpn:section() == "wpn_g36e" then
+		if get_scope_flag(wpn) then
+			binder[ "special_g36_zoom" ] = not binder[ "special_g36_zoom" ]
+            binder.update_cycle = 1
+			if zoom_mode() then
+				sound_object("weapons\\generic_draw"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+			else
+				news_manager.hud_msg(game.translate_string("st_g36_zoom"))
+			end
+		end
+		return
+	end
+
+	if get_bool(wpn:section(), "special_augfn_zoom", false) then
+		binder[ "special_augfn_zoom" ] = not binder[ "special_augfn_zoom" ]
+        	binder.update_cycle = 1
+		if zoom_mode() then
+			sound_object("weapons\\generic_draw"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+		else
+			news_manager.hud_msg(game.translate_string("st_g36_zoom"))
+		end
+		return
+	end
+
+	if not get_scope_flag(wpn) then
+		return
+	end
+
+	local enable_dual_zoom = binder[ "enable_dual_zoom" ]
+	binder[ "enable_dual_zoom" ] = not enable_dual_zoom
+	binder.update_cycle = 1
+
+	if binder[ "enable_dual_zoom" ] and not get_grenade_launcher_flag(wpn) then
+		night_visor_scope_off(wpn)
+ 	else
+  		zoom_t = sztalker_timer.timeout(50, function()
+		night_visor_scope_on(wpn)
+  		zoom_t = nil
+		end)
+	end
+
+	sound_object("weapons\\generic_draw"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.25)
+end
+
+function switch_lcu( wpn )
+	if not wpn then
+		return
+	end
+
+	local lcu = get_bool(wpn:section(), "lcu", false)
+
+	if not lcu then
+		return
+	end
+
+	if not get_scope_flag(wpn) then
+		return
+	end
+
+	if zoom_mode() then
+		return
+	end
+
+    local binder = wpn:binded_object()
+    local enable_lcu = binder[ "enable_lcu" ]
+    binder[ "enable_lcu" ] = not enable_lcu
+    binder[ "update_cycle_fast" ] = 1
+
+	sound_object("weapons\\nv_off"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.5)
+end
+
+function weapon_functions(wpn)
+	if not (db.actor:active_slot() == 1 or db.actor:active_slot() == 2 or db.actor:active_slot() == 4) then
+		return
+	end
+
+	if not wpn then
+		return
+	end
+
+    local wpn_section = wpn:section()
+	local lcu = get_bool(wpn_section, "lcu", false)
+
+	if lcu and get_scope_flag(wpn) then
+		switch_lcu(wpn)
+		return
+	end
+
+	local dual_scope_zoom = get_bool(wpn_section, "dual_scope_zoom", false)
+	if dual_scope_zoom and get_scope_flag(wpn) and db.actor:zoom_mode() then
+		switch_zoom_mode(wpn)
+		return
+	end
+
+	if wpn_section == "wpn_g36" or wpn_section == "wpn_g36e" or get_bool(wpn_section, "special_augfn_zoom", false) then
+		switch_zoom_mode(wpn)
+		return
+	end
+
+--	local id = get_clsid(wpn)
+--	if id == clsid.wpn_bm16_s then
+--		switch_duplet_capability(wpn)
+--		return
+--	end
+-- отключил установку/снятие прицелов в один клик - aromatizer
+--	install_scope_from_slot(wpn)
+end
+--[[
+function install_scope_from_slot( wpn )
+  	if not wpn then
+		return
+	end
+
+	if level.get_inventory_wnd():IsShown() then
+		return
+	end
+
+  	if get_scope_status( wpn ) == 1 then
+		return
+  	end
+
+  	if get_scope_status( wpn ) == 0 then
+		return
+	end
+
+	local sect = wpn:section()
+  	local scope_sect = get_string( sect, "scope_name" )
+
+  	if not scope_sect then
+		return
+	end
+
+	local scope_obj = db.actor:item_in_slot(8)
+
+	local scope_status = get_scope_flag( wpn )
+	local silencer_status = get_silencer_flag( wpn )
+
+	local multiple_scopes = get_bool(sect, "multiple_scopes", false)
+
+  	local snd_fname
+
+	if scope_status then
+		sztalker_inventory.spawn_item_in_inv( scope_sect )
+
+		local upg_section = get_string(sect, "upgraded_weapon", nil)
+		local default_section = get_string(sect, "default_weapon", sect)
+
+		if upg_section ~= nil then
+			sect = upg_section
+		else
+			sect = default_section
+		end
+
+		snd_fname = "interface\\inv_detach_addon"
+	else
+		if multiple_scopes and scope_obj then
+			scope_sect = can_install_addon(wpn, scope_obj)
+            sect = get_wpn_section_for_scope( wpn, scope_sect )
+		end
+
+		if scope_obj and scope_obj:is_scope() and scope_obj:section() == scope_sect then
+			sztalker_inventory.remove_item_from_inventory(scope_obj)
+		else
+			return
+		end
+
+		snd_fname = "interface\\inv_attach_addon"
+	end
+
+	local wpn_info = sztalker_inventory.get_wpn_info(wpn)
+	local wpn_slot = wpn:get_inventory_item().slot;
+    local slot     = db.actor:active_slot()
+
+	db.actor:move_to_ruck( wpn )
+	db.actor:mark_item_dropped(wpn)
+
+	local swpn = alife():object( wpn:id() )
+	alife():release( swpn )
+
+	local snd = sound_object( snd_fname )
+	snd:play(db.actor, 0, sound_object.s2d)
+
+	sztalker_timer.timeout(snd:length() * 1.05,
+	    function()
+            --log1("scope_install wpn sect " .. sect)
+	        local s_new_weapon = sztalker_inventory.spawn_weapon_in_inv(sect, wpn_info, db.actor, { scope = (not scope_status), silencer = silencer_status })
+
+            local sm_slot = {
+                signal = "on_take",
+                fun = function( obj, sobj )
+                    if obj:id() == s_new_weapon.id then
+                        ogse_signals.get_mgr():unsubscribe_current()
+                        --log1("move weapon to slot")
+                        obj:get_inventory_item().slot = wpn_slot
+                        db.actor:move_to_slot(obj)
+                        db.actor:activate_slot(slot)
+                    end
+                end
+            }
+            ogse_signals.get_mgr():subscribe( sm_slot )
+
+	    end)
+end
+]]--
+-- режим стрельбы дуплетом из двухстволок включается/выключается кнопками переключения режима огня - aromatizer
+function weapon_duplet_functions(wpn)
+	if not (db.actor:active_slot() == 1 or db.actor:active_slot() == 2 or db.actor:active_slot() == 4) then
+		return
+	end
+
+	if not wpn then
+		return
+	end
+
+	local id = get_clsid(wpn)
+	if id == clsid.wpn_bm16_s then
+		switch_duplet_capability(wpn)
+		return
+	end
+end
+
+function switch_duplet_capability(wpn)
+	local dd = jr_na_config.get().player.duplet_default
+	if dd then
+		news_manager.hud_msg(game.translate_string("st_duplet_default"))
+		return
+	end
+
+	wpn:get_weapon_sg():switch_duplet()
+	sound_object("weapons\\w1300_open"):play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.25)
+
+	if wpn:get_weapon_sg().is_duplet_enabled then
+		news_manager.hud_msg(game.translate_string("st_duplet_enabled"))
+	else
+		news_manager.hud_msg(game.translate_string("st_duplet_disabled"))
+	end
+end
+
+function turn_off_extras(wpn)
+	if not wpn then
+		return
+	end
+
+    local binder = wpn:binded_object()
+
+    if binder then
+    	local lcu = get_bool(wpn:section(), "lcu", false)
+    	if lcu then
+    		binder[ "enable_lcu" ] = false
+    	end
+
+        binder[ "enable_dual_zoom" ] = false
+        binder[ "special_g36_zoom" ] = false
+        binder[ "special_augfn_zoom" ] = false
+
+        binder[ "update_cycle_fast" ] = 1
+        binder[ "update_cycle" ] = 1
+    end
+end
+
+function clear()
+	current_scope1 = nil
+	current_scope2 = nil
+	current_scope4 = nil
+
+	local wpn1 = db.actor:item_in_slot(1)
+	local wpn2 = db.actor:item_in_slot(2)
+	local wpn4 = db.actor:item_in_slot(4)
+
+	if wpn1 and get_scope_status(wpn1) == 2 then
+		local default_scope = get_string(wpn1:section(), "scope_name")
+
+		if get_scope_name(wpn1) ~= default_scope then
+			set_scope_name(wpn1, default_scope)
+		end
+	end
+
+	if wpn2 then
+		if get_silencer_status(wpn2) == 2 then
+			local default_silencer = get_string(wpn2:section(), "silencer_name")
+
+			if get_silencer_name(wpn2) ~= default_silencer then
+				set_silencer_name(wpn2, default_silencer)
+			end
+		end
+
+		if get_scope_status(wpn2) == 2 then
+			local default_scope = get_string(wpn2:section(), "scope_name")
+
+			if get_scope_name(wpn2) ~= default_scope then
+				set_scope_name(wpn2, default_scope)
+			end
+		end
+	end
+
+	if wpn4 and get_scope_status(wpn4) == 2 then
+		local default_scope = get_string(wpn4:section(), "scope_name")
+
+		if get_scope_name(wpn4) ~= default_scope then
+			set_scope_name(wpn4, default_scope)
+		end
+	end
+end
+
+function respawn_wpn( wpn, new_section )
+	level.disable_input()
+
+	local wpn_info = sztalker_inventory.get_wpn_info(wpn)
+	local wpn_slot = wpn:get_inventory_item().slot;
+    local wpn_ruck = db.actor:is_in_ruck(wpn)
+
+	db.actor:move_to_ruck(wpn)
+	db.actor:mark_item_dropped(wpn)
+
+	local swpn = alife():object(wpn:id())
+	alife():release(swpn)
+
+    --log1("to spawn new_section " .. new_section .. " slot " .. wpn_slot)
+
+    local s_new_weapon = sztalker_inventory.spawn_weapon_in_inv(new_section, wpn_info, db.actor)
+
+    local sm_slot = {
+        signal = "on_take",
+        fun = function( obj, sobj )
+            if obj:id() == s_new_weapon.id then
+                --log1("on_take for new wpn")
+                ogse_signals.get_mgr():unsubscribe_current()
+                if wpn_ruck then
+                    db.actor:move_to_ruck(obj)
+                else
+                    obj:get_inventory_item().slot = wpn_slot
+                    db.actor:move_to_slot(obj)
+                end
+            end
+        end
+    }
+    ogse_signals.get_mgr():subscribe( sm_slot )
+
+    sztalker_timer.timeout(100, function() level.enable_input() end)
+end
+
+function get_string_from_scope(wpn, param, def_val)
+    local scope_status = get_scope_status(wpn)
+    local val = def_val
+
+    if scope_status == 2 then
+        local scope_sect = get_string(wpn:section(), "scope_name" )
+        val = get_string(scope_sect, param, val)
+    elseif scope_status == 1 then
+        val = get_string(wpn:section(), param, val)
+    end
+    return val
+end
+
+function get_bool_from_scope(wpn, param, def_val)
+    local scope_status = get_scope_status(wpn)
+    local val = def_val
+
+    if scope_status == 2 then
+        local scope_sect = get_string(wpn:section(), "scope_name" )
+        val = get_bool(scope_sect, param, val)
+    elseif scope_status == 1 then
+        val = get_bool(wpn:section(), param, val)
+    end
+    return val
+end
+
+function get_float_from_scope(wpn, param, def_val)
+    local scope_status = get_scope_status(wpn)
+    local val = def_val
+
+    if scope_status == 2 then
+        local scope_sect = get_string(wpn:section(), "scope_name" )
+        val = get_float(scope_sect, param, val)
+    elseif scope_status == 1 then
+        val = get_float(wpn:section(), param, val)
+    end
+    return val
+end
+
+local developer_mode = false
+
+-------------------------------------------------------------------------------------------------------------
+-- Weapon binder
+-------------------------------------------------------------------------------------------------------------
+
+class "wpn_binder"( object_binder )
+
+function wpn_binder:__init( obj ) super( obj )
+--	log1("Weapon binder init for: "..obj:name())
+    self.enable_dual_zoom = false
+    self.enable_lcu = false
+    self.special_g36_zoom = false
+    self.special_augfn_zoom = false
+
+    self.wpn_params = {} -- default parameter
+    self.apply_on_update = false
+    self.update_cycle_fast = 0
+    self.update_cycle = 0
+    self.current_zoom = false
+end
+
+function wpn_binder:net_spawn( data )
+	if not object_binder.net_spawn( self, data ) then
+ 		return false
+	end
+
+	return true
+end
+
+function wpn_binder:reinit()
+	self.object:set_callback(callback.on_addon_init, self.init_weapon_addons, self)
+end
+
+function wpn_binder:net_destroy()
+	object_binder.net_destroy( self )
+	self.object:set_callback(callback.on_addon_init, nil)
+end
+
+function wpn_binder:load()
+--  log1("wpn_binder:load")
+    self.wpn_params = jr_wpn_params.get( self.object )
+end
+
+function wpn_binder:save()
+--  log1("wpn_binder:save")
+    jr_wpn_params.set( self.object, self.wpn_params )
+end
+
+function wpn_binder:update_addons_visibility()
+--	log1("activating addon visibility for "..self.object:name())
+end
+
+function wpn_binder:update_hud_addons_visibility()
+--	log1("activating hud addon visibility for "..self.object:name())
+end
+
+function wpn_binder:init_weapon_addons(l)
+	local wpn = self.object
+
+	if not wpn then
+		return
+	end
+
+    --log1("init_weapon_addons for " .. wpn:section() .. ' addon flags: ' .. get_addon_flags(wpn))
+
+    if wpn:is_weapon_gl() and l == 1 then -- for is_weapon_gl init_weapon_addons will called twice so skip first call
+        return
+    end
+
+	local wpn_section = wpn:section()
+
+    --log1("init_weapon_addons for " .. wpn:section() .. ' addon flags: ' .. get_addon_flags(wpn))
+
+	local lastochka1 = sys_ini:line_exist(wpn_section,"scope_mount_name") and sys_ini:r_string(wpn_section,"scope_mount_name") == "wpn_addon_lastochka"
+
+	if lastochka1 and (wpn:parent() ~= nil and wpn:parent():is_actor()) then
+		if get_silencer_flag(wpn) and get_silencer_name(wpn) == "wpn_addon_lastochka" then
+		    local upg_section = get_string(wpn_section, "upgraded_weapon")
+		    set_addon_flags(wpn, 0)
+            respawn_wpn(wpn, upg_section)
+            return -- no need to process other - will respawn weapon
+        end
+	end
+
+	local multiple_scopes = get_bool(wpn_section, "multiple_scopes", false)
+	local base_scope = get_string(wpn_section, "scope_name", "wpn_addon_scope")
+
+    local is_actor_wpn = (wpn:parent() ~= nil and wpn:parent():is_actor())
+
+    --log1("is_actor_wpn " .. tostring(is_actor_wpn))
+    --log1("multiple_scopes " .. tostring(multiple_scopes))
+
+	if multiple_scopes and is_actor_wpn then
+
+		local current_scope = false;
+
+		local wpn_slot = wpn:get_inventory_item().slot;
+
+		if (wpn_slot == 1) then
+			current_scope = current_scope1
+		elseif (wpn_slot == 2) then
+			current_scope = current_scope2
+		elseif (wpn_slot == 4) then
+			current_scope = current_scope4
+		end
+
+		if get_scope_flag(wpn) and (current_scope ~= nil and current_scope ~= base_scope) then
+
+			local new_section = get_wpn_section_for_scope(wpn, current_scope)
+
+            --log1("current scope" .. current_scope)
+            --log1("new_section " .. new_section)
+
+			current_scope1 = nil
+			current_scope2 = nil
+			current_scope4 = nil
+
+            respawn_wpn(wpn, new_section)
+            return -- no need to process other - will respawn weapon
+		end
+
+		--log1("before if not get_scope_flag(wpn) then")
+
+		if not get_scope_flag(wpn) then
+    		local upg_section = get_string(wpn_section, "upgraded_weapon", nil)
+    		local default_section = get_string(wpn_section, "default_weapon", wpn_section)
+
+		    local new_section
+			if upg_section ~= nil then
+				new_section = upg_section
+			else
+				new_section = default_section
+			end
+
+			if wpn_section ~= default_section then
+				--log1("scope was removed from custom wpn")
+
+				respawn_wpn(wpn, new_section)
+				return -- no need to process other - will respawn weapon
+   			end
+        end
+	end
+
+	--self.apply_on_update = true
+    self.update_cycle_fast = 1
+    self.update_cycle = 1
+end
+
+function wpn_binder:update()
+    --if not self.apply_on_update then
+    --    return
+    --end
+
+    --log1("wpn_binder:apply_params " .. wpn:id())
+    self:apply_params()
+    --self.apply_on_update = false
+end
+
+function wpn_binder:fast_update()
+	local wpn = self.object
+
+	if not wpn then
+		return
+	end
+
+	if self.update_cycle_fast <= 0 then
+        self.update_cycle_fast = 0
+        return
+    end
+
+    --log1("wpn_binder:fast_update " .. wpn:id())
+
+	local wpn_section = wpn:section()
+	local wpn_section_hud = get_string(wpn_section, "hud", wpn_section.."_hud")
+
+	local lcu = get_bool(wpn_section, "lcu", false)
+	local lcu_bone = get_string(wpn_section, "lcu_bone", nil)
+
+	if self.update_cycle_fast <= 1 and lcu then
+        local zoom_offset, zoom_rotate_x, zoom_rotate_y
+
+		if self.enable_lcu and get_scope_flag(wpn) then
+			--if wpn:get_hud_bone_visible(lcu_bone) == 0 then
+				wpn:set_hud_bone_visible(lcu_bone, 1)
+			--end
+
+			zoom_offset = get_numbers(wpn_section_hud, "scope_zoom_offset")
+			zoom_rotate_x = get_float(wpn_section_hud, "scope_zoom_rotate_x")
+			zoom_rotate_y = get_float(wpn_section_hud, "scope_zoom_rotate_y")
+		else
+			--if wpn:get_hud_bone_visible(lcu_bone) == 1 then
+				wpn:set_hud_bone_visible(lcu_bone, 0)
+			--end
+
+			zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+			zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+			zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+		end
+
+   		set_hud_offset(wpn, zoom_offset)
+	    set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })            
+    end
+
+--  перевел на движок. оставил пока что для справки. в будущем - удалить просто
+--	local new_scope_zoom = get_bool(wpn_section, "new_scope_zoom", false)
+--	local new_grenade_zoom = get_bool(wpn_section, "new_grenade_zoom", false)
+
+--	if self.update_cycle_fast <= 1 and (new_scope_zoom or new_grenade_zoom) and not developer_mode and not lcu then
+--
+--		local zoom_offset, zoom_rotate_x, zoom_rotate_y
+--
+--		if get_gl_mode(wpn) then
+--			if new_grenade_zoom and get_scope_flag(wpn) then
+--				zoom_offset = get_numbers(wpn_section_hud, "scope_grenade_zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "scope_grenade_zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "scope_grenade_zoom_rotate_y")
+--			else
+--				zoom_offset = get_numbers(wpn_section_hud, "grenade_zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "grenade_zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "grenade_zoom_rotate_y")
+--			end
+--		elseif get_grenade_launcher_flag(wpn) then
+--			if new_scope_zoom and get_scope_flag(wpn) then
+--				zoom_offset = get_numbers(wpn_section_hud, "scope_grenade_normal_zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "scope_grenade_normal_zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "scope_grenade_normal_zoom_rotate_y")
+--			else
+--				zoom_offset = get_numbers(wpn_section_hud, "grenade_normal_zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "grenade_normal_zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "grenade_normal_zoom_rotate_y")
+--			end
+--		else
+--			if new_scope_zoom and get_scope_flag(wpn) then
+--				zoom_offset = get_numbers(wpn_section_hud, "scope_zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "scope_zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "scope_zoom_rotate_y")
+--			else
+--				zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+--				zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+--				zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+--			end
+--        end
+--
+--		set_hud_offset(wpn, zoom_offset)
+--		set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })
+--	end
+
+    self.update_cycle_fast = self.update_cycle_fast - 1
+end
+
+function wpn_binder:apply_params()
+	local wpn = self.object
+
+	if not wpn then
+		return
+	end
+
+	--log1("wpn_binder:apply_params " .. wpn:id())
+
+	local wpn_section = wpn:section()
+	local wpn_section_hud = get_string(wpn_section, "hud", wpn_section.."_hud")
+
+	if string.find(wpn_section, "wpn_saiga") or string.find(wpn_section, "wpn_vepr") then
+		if get_magazine_flag(wpn) then
+			local autorpm = 60 / get_float( wpn_section, "rpm_high" )
+			set_time_to_fire(wpn, autorpm)
+			set_queue_size(wpn, -1)
+		end
+	end
+
+	if self.update_cycle <= 0 then
+        	self.update_cycle = 0
+        	return
+   	end
+
+	if wpn_section == "wpn_g36"
+	    or wpn_section == "wpn_g36e" then -- move this to configs
+
+		if not get_scope_flag(wpn) then
+			self.special_g36_zoom = false
+		end
+
+        	local invert = wpn_section == "wpn_g36e"
+        	local iron_scope = self.special_g36_zoom
+        	if invert then
+            		iron_scope = not iron_scope -- для wpn_g36e режим работает наоборот
+        	end
+
+        	local wpn_w = wpn:get_weapon()
+        	local zoom_factor = get_float_from_scope(wpn, "scope_zoom_factor")
+
+		if iron_scope then
+            		set_forced_notex_scope(wpn, false)
+
+            		wpn_w.scope_lense_fov_factor = get_float_from_scope(wpn, "scope_lense_fov_factor", 0)
+
+            		set_scope_zoom_factor (wpn, zoom_factor)
+            		if not second_vp_enabled(wpn) then
+				set_current_zoom_factor (wpn, zoom_factor)
+			end
+        	else
+    			set_forced_notex_scope(wpn, true)
+
+			wpn_w.scope_lense_fov_factor = 0
+
+			set_scope_zoom_factor (wpn, 1)
+			set_current_zoom_factor (wpn, 1)       
+        	end
+
+		local zoom_offset, zoom_rotate_x, zoom_rotate_y
+		
+		if get_gl_mode(wpn) then
+			zoom_offset = get_numbers(wpn_section_hud, "grenade_zoom_offset")
+			zoom_rotate_x = get_float(wpn_section_hud, "grenade_zoom_rotate_x")
+			zoom_rotate_y = get_float(wpn_section_hud, "grenade_zoom_rotate_y")
+		elseif get_grenade_launcher_flag(wpn) then
+          		if self.special_g36_zoom then
+    				zoom_offset = get_numbers(wpn_section_hud, "scope_grenade_normal_zoom_offset")
+    				zoom_rotate_x = get_float(wpn_section_hud, "scope_grenade_normal_zoom_rotate_x")
+    				zoom_rotate_y = get_float(wpn_section_hud, "scope_grenade_normal_zoom_rotate_y")
+            		else
+				zoom_offset = get_numbers(wpn_section_hud, "grenade_normal_zoom_offset")
+				zoom_rotate_x = get_float(wpn_section_hud, "grenade_normal_zoom_rotate_x")
+				zoom_rotate_y = get_float(wpn_section_hud, "grenade_normal_zoom_rotate_y")
+            		end
+		else
+           		if self.special_g36_zoom then
+    				zoom_offset = get_numbers(wpn_section_hud, "scope_zoom_offset")
+    				zoom_rotate_x = get_float(wpn_section_hud, "scope_zoom_rotate_x")
+    				zoom_rotate_y = get_float(wpn_section_hud, "scope_zoom_rotate_y")
+            		else
+				zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+				zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+				zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+            		end
+		end
+
+		set_hud_offset(wpn, zoom_offset)
+		set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })
+	end
+
+	if get_bool(wpn_section, "special_augfn_zoom", false) then
+
+		if get_gl_mode(wpn) then
+			self.special_augfn_zoom = false
+        	else
+
+			local zoom_offset, zoom_rotate_x, zoom_rotate_y
+
+			local wpn_w = wpn:get_weapon()
+			local zoom_factor = get_float(wpn_section, "scope_zoom_factor")
+
+    			if self.special_augfn_zoom then
+    				zoom_offset = get_numbers(wpn_section_hud, "iron_zoom_offset")
+    				zoom_rotate_x = get_float(wpn_section_hud, "iron_zoom_rotate_x")
+    				zoom_rotate_y = get_float(wpn_section_hud, "iron_zoom_rotate_y")
+
+                		wpn_w.scope_lense_fov_factor = 0
+
+                		set_forced_notex_scope(wpn, true)
+    				set_scope_zoom_factor (wpn, 1)
+    				set_current_zoom_factor (wpn, 1)
+    			else
+    				zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+    				zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+    				zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+
+               			wpn_w.scope_lense_fov_factor = get_float_from_scope(wpn, "scope_lense_fov_factor", 0)
+
+                		set_forced_notex_scope(wpn, false)
+                		set_scope_zoom_factor (wpn, zoom_factor)
+                		if not second_vp_enabled(wpn) then
+    			    		set_current_zoom_factor (wpn, zoom_factor)
+                		end
+    			end
+
+    			set_hud_offset(wpn, zoom_offset)
+    			set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })
+
+        	end
+	end
+
+	local dual_scope_zoom = get_bool(wpn_section, "dual_scope_zoom", false)
+	if dual_scope_zoom then
+        	--log1("dual_scope_zoom");
+		local dual_iron_zoom_factor = get_float(wpn_section, "scope_zoom_factor")
+		local dual_scope_zoom_factor = get_float(get_scope_name(wpn), "scope_zoom_factor")
+		local zoom_offset, zoom_rotate_x, zoom_rotate_y
+		local wpn_w = wpn:get_weapon()
+
+		if get_scope_flag(wpn) then
+			if self.enable_dual_zoom and not get_grenade_launcher_flag(wpn) then
+				if not get_forced_notex_scope(wpn) then
+
+					wpn_w.scope_lense_fov_factor = 0
+
+					self.current_zoom = get_current_zoom_factor(wpn)
+					set_forced_notex_scope(wpn, true)
+					set_scope_zoom_factor (wpn, dual_iron_zoom_factor)
+					set_current_zoom_factor (wpn, dual_iron_zoom_factor)
+
+					zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+    					zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+    					zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+
+					set_hud_offset(wpn, zoom_offset)
+    					set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })
+				end
+			else
+				if get_forced_notex_scope(wpn) then
+					set_forced_notex_scope(wpn, false)
+					set_scope_zoom_factor (wpn, dual_scope_zoom_factor)
+					set_current_zoom_factor (wpn, self.current_zoom or dual_scope_zoom_factor)
+					self.current_zoom = false
+	
+					if get_scope_name(wpn) == "wpn_addon_scope_1pn58" or get_scope_name(wpn) == "wpn_addon_scope_1pn93" then
+						zoom_offset = get_numbers(wpn_section_hud, "zoom_offset")
+    						zoom_rotate_x = get_float(wpn_section_hud, "zoom_rotate_x")
+    						zoom_rotate_y = get_float(wpn_section_hud, "zoom_rotate_y")
+					else
+						zoom_offset = get_numbers(wpn_section_hud, "scope_zoom_offset")
+    						zoom_rotate_x = get_float(wpn_section_hud, "scope_zoom_rotate_x")
+    						zoom_rotate_y = get_float(wpn_section_hud, "scope_zoom_rotate_y")
+					end
+
+					wpn_w.scope_lense_fov_factor = get_float_from_scope(wpn, "scope_lense_fov_factor", 0)
+
+					set_hud_offset(wpn, zoom_offset)
+    					set_hud_rotate(wpn, { zoom_rotate_x, zoom_rotate_y })
+				end
+			end
+		else
+            		self.enable_dual_zoom = false
+			set_scope_zoom_factor (wpn, dual_iron_zoom_factor)
+			set_current_zoom_factor (wpn, dual_iron_zoom_factor)
+		end
+	end
+
+	self.update_cycle = self.update_cycle - 1
+end

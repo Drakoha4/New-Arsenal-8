@@ -1,0 +1,137 @@
+local item_place = {
+	ruck = 0,
+	slot = 1,
+	belt = 2
+}
+
+local lock_belt_slot_items = false
+
+function set_item_ungroupable(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIUngroupable, true)
+	item:set_inventory_item_flags(f)
+end
+
+function set_item_default_grouping(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIUngroupable, false)
+	item:set_inventory_item_flags(f)
+end
+
+function set_item_always_untradable(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIAlwaysUntradable, true)
+	item:set_inventory_item_flags(f)
+end
+
+function set_item_default_tradability(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIAlwaysUntradable, false)
+	item:set_inventory_item_flags(f)
+end
+
+function set_item_always_highlighted(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIAlwaysHighlighted, true)
+	item:set_inventory_item_flags(f)
+end
+
+function set_item_default_highlighting(item)
+	local f = item:get_inventory_item_flags()
+	f:set(global_flags.FIAlwaysHighlighted, false)
+	item:set_inventory_item_flags(f)
+end
+
+-- ключи - имена профилей сталкеров-торговцев
+-- значение задаёт состояние предмета ниже которого персонаж его не купит
+local item_condition = {
+	["escape_trader"] = {["weapon"] = 0.3, ["outfit"] = 0.3},
+	["predbannik_trader"] = {["weapon"] = 0.3, ["outfit"] = 0.3},
+	["esc_soldier_blockpost_commander"] = {["weapon"] = 0.9, ["outfit"] = 0.8},
+	["soldier_trader"] = {["weapon"] = 0.9, ["outfit"] = 0.8},
+	["agr_nii_commander"] = {["weapon"] = 0.9, ["outfit"] = 0.8},
+	["bar_barman"] = {["weapon"] = 0.5, ["outfit"] = 0.5},
+	["predbannik_barman"] = {["weapon"] = 0.5, ["outfit"] = 0.5},
+	["mil_Svoboda_trader"] = {["weapon"] = 0.8, ["outfit"] = 0.5},
+	["stalker_vano"] = {["weapon"] = 0.8, ["outfit"] = 0.5},
+	["bar_dolg_petrenko"] = {["weapon"] = 0.7, ["outfit"] = 0.7},
+	["stalker_zulus"] = {["weapon"] = 0.7, ["outfit"] = 0.7},
+	["yan_general_ecolog"] = {["weapon"] = 0.9, ["outfit"] = 0.9},
+	["jup_general_ecolog"] = {["weapon"] = 0.9, ["outfit"] = 0.9},
+	["marsh_trader"] = {["weapon"] = 0.9, ["outfit"] = 0.9},
+	["swamp_trader"] = {["weapon"] = 0.9, ["outfit"] = 0.9},
+	["stalker_boroda"] = {["weapon"] = 0.2, ["outfit"] = 0.2},
+	["stalker_gavaec"] = {["weapon"] = 0.2, ["outfit"] = 0.2},
+	["zaton_trader"] = {["weapon"] = 0.2, ["outfit"] = 0.2},
+	["lesnik_fedor"] = {["weapon"] = 0.2, ["outfit"] = 0.2},
+	["doctor_monolit"] = {["weapon"] = 0.9, ["outfit"] = 0.9},
+	["default"] = {["weapon"] = 0.8, ["outfit"] = 0.8}
+}
+
+-- проверка, купит ли непись данный предмет
+function item_tradable_for_npc(npc, item)
+	local profile_name = npc:profile_name()
+
+	local item_type
+	if item:is_weapon() then
+		item_type = "weapon"
+	elseif item:is_outfit() then
+		item_type = "outfit"
+	else
+		return true -- тип неизвестен, по умолчанию продать можно
+	end
+	local pers_cond = (item_condition[profile_name] or item_condition.default)
+	local res = (item:condition() >= pers_cond[item_type])
+	return res
+end
+
+local iten_place = {
+	ruck = 0,
+	slot = 1,
+	belt = 2
+}
+
+function treat_item(item, place, npc)
+	-- если есть собеседник, т.е. идёт разговор или торговля,
+	-- и он не купит предмет из-за плохого состояния
+	if npc and not item_tradable_for_npc(npc, item) then
+		set_item_ungroupable(item) -- то делаем предмет негруппируемым
+		set_item_always_untradable(item) -- непродаваемым
+		--set_item_always_highlighted(item) -- подсвеченным
+	end
+end
+
+-- открытие ящика или тушки
+function on_body_open()
+	set_actors_items()
+	db.actor:invalidate_inventory()
+end
+-- начало разговора с npc
+function on_npc_use(npc, who)
+	set_actors_items(npc)
+	db.actor:invalidate_inventory()
+end
+
+function set_actors_items()
+	db.actor:iterate_inventory(
+		function(_, obj)
+			treat_item(obj)
+		end
+	)
+end
+
+function on_item_to_slot(item, sitem)
+	treat_item(item, item_place.slot)
+end
+
+function on_item_to_ruck(item, sitem)
+	treat_item(item, item_place.ruck)
+end
+
+function on_item_to_belt(item, sitem)
+	treat_item(item, item_place.belt)
+end
+
+function on_first_update()
+	set_actors_items()
+end
